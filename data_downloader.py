@@ -33,6 +33,7 @@ class MarketDataBundle:
     market_stats: dict                 # Annualized return & vol of SPY
     capm_metrics: pd.DataFrame         # Slope (Beta), Intercept (Alpha), R-Squared per stock
     periods_per_year: int              # 252 for daily, 12 for monthly
+    fred_fallback_notice: Optional[str] = None  # Ενημερωτικό μήνυμα αν χρησιμοποιηθεί default επιτόκιο
 
 
 class MarketDataLoader:
@@ -103,11 +104,6 @@ class MarketDataLoader:
 
     @staticmethod
     def compute_effective_no_reinvest_rate(nominal_ytm: float, years: int) -> float:
-        """
-        Converts nominal YTM into Realized Compound Annual Yield assuming coupons
-        are NOT reinvested (simple interest accumulation over T years):
-        r_eff = (1 + YTM * T)^(1/T) - 1
-        """
         t = max(int(years), 1)
         if t == 1:
             return round(float(nominal_ytm), 6)
@@ -279,17 +275,20 @@ class MarketDataLoader:
         use_cache: bool = True,
         timeout_sec: int = 25,
         fallback_rf: Optional[float] = None
-    ) -> pd.Series:
+    ) -> Tuple[pd.Series, Optional[str]]:
         """
-        Fetches historical US Treasury Constant Maturity yield (%) from FRED CSV endpoint
-        restricted to the required date window (cosd/coed) for fast, reliable downloads.
+        1η Επιλογή: Κατέβασμα ιστορικών αποδόσεων από FRED API (με τοπικό cache 24h).
+        2η Επιλογή (αν αποτύχει): Εφαρμογή default τιμής για το ομόλογο και επιστροφή
+        σχετικού ενημερωτικού μηνύματος.
         """
         clean_bond = bond_ticker.strip().upper()
         query_start = (target_index.min() - pd.Timedelta(days=30)).strftime("%Y-%m-%d")
         query_end = (target_index.max() + pd.Timedelta(days=5)).strftime("%Y-%m-%d")
         cache_path = self._get_cache_path("fred", f"{clean_bond}_{query_start}_{query_end}")
         raw_df: Optional[pd.DataFrame] = None
+        notice_msg: Optional[str] = None
 
+        # Έλεγχος πρόσφατου cache (από επιτυχημένο live download των τελευταίων 24 ωρών)
         if use_cache and self._is_cache_valid(cache_path):
             try:
                 cached = pd.read_csv(cache_path, index_col=0, parse_dates=True)
@@ -300,6 +299,7 @@ class MarketDataLoader:
                 self._safe_remove_file(cache_path)
                 raw_df = None
 
+        # 1η ΕΠΙΛΟΓΗ: Κατέβασμα από FRED
         if raw_df is None:
             url = (
                 f"https://fred.stlouisfed.org/graph/fredgraph.csv"
@@ -332,23 +332,17 @@ class MarketDataLoader:
                 raw_df = parsed_df
 
             except Exception:
-                if os.path.exists(cache_path):
-                    try:
-                        stale = pd.read_csv(cache_path, index_col=0, parse_dates=True)
-                        if clean_bond in stale.columns and not stale[clean_bond].dropna().empty:
-                            raw_df = stale
-                        else:
-                            self._safe_remove_file(cache_path)
-                    except Exception:
-                        self._safe_remove_file(cache_path)
-
-                if raw_df is None:
-                    eff_rf = (
-                        float(fallback_rf)
-                        if fallback_rf is not None
-                        else self.DEFAULT_TREASURY_YIELDS.get(clean_bond, 0.0425)
-                    )
-                    raw_df = pd.DataFrame({clean_bond: eff_rf}, index=target_index)
+                # 2η ΕΠΙΛΟΓΗ: Default τιμή για το ομόλογο + ενημερωτικό μήνυμα
+                eff_rf = (
+                    float(fallback_rf)
+                    if fallback_rf is not None
+                    else self.DEFAULT_TREASURY_YIELDS.get(clean_bond, 0.0425)
+                )
+                raw_df = pd.DataFrame({clean_bond: eff_rf}, index=target_index)
+                notice_msg = (
+                    f"⚠️ Η σύνδεση με τη βάση δεδομένων της FRED απέτυχε. "
+                    f"Χρησιμοποιείται η προεπιλεγμένη (default) απόδοση {eff_rf:.2%} για το ομόλογο {clean_bond}."
+                )
 
         buffer_start = target_index.min() - pd.Timedelta(days=14)
         padded_index = pd.date_range(start=buffer_start, end=target_index.max(), freq="D")
@@ -368,8 +362,13 @@ class MarketDataLoader:
                 else self.DEFAULT_TREASURY_YIELDS.get(clean_bond, 0.0425)
             )
             aligned_yields = aligned_yields.fillna(eff_rf)
+            if notice_msg is None:
+                notice_msg = (
+                    f"⚠️ Ελλιπή ιστορικά στοιχεία από τη FRED για το {clean_bond}. "
+                    f"Συμπληρώθηκαν με την προεπιλεγμένη (default) απόδοση {eff_rf:.2%}."
+                )
 
-        return aligned_yields
+        return aligned_yields, notice_msg
 
     @staticmethod
     def compute_capm_regression(
@@ -444,21 +443,14 @@ class MarketDataLoader:
         eq_returns = returns[eq_cols]
         mkt_ret = returns[self.MARKET_BENCHMARK_TICKER]
 
-        mean_returns = eq_returns.mean() * periods_per_year
-        volatilities = eq_returns.std() * np.sqrt(periods_per_year)
-        cov_matrix = eq_returns.cov() * periods_per_year
-        corr_matrix = eq_returns.corr()
-
-        bond_yields = self.fetch_fred_treasury_yield(
+        bond_yields, fred_notice = self.fetch_fred_treasury_yield(
             bond_ticker=bond_ticker,
             target_index=returns.index,
             use_cache=use_cache,
             fallback_rf=risk_free_rate
         )
-        # Simple periodic accrual without coupon reinvestment
         bond_ret = bond_yields.shift(1).fillna(bond_yields.iloc[0]) / periods_per_year
 
-        # Nominal YTM vs. Effective Annualized Yield without coupon reinvestment
         current_nominal_ytm = float(risk_free_rate) if risk_free_rate is not None else round(float(bond_yields.iloc[-1]), 6)
         effective_rf = self.compute_effective_no_reinvest_rate(current_nominal_ytm, lockup_years)
 
@@ -491,10 +483,10 @@ class MarketDataLoader:
             tickers=eq_cols,
             prices=eq_prices,
             returns=eq_returns,
-            mean_returns=mean_returns,
-            volatilities=volatilities,
-            cov_matrix=cov_matrix,
-            corr_matrix=corr_matrix,
+            mean_returns=eq_returns.mean() * periods_per_year,
+            volatilities=eq_returns.std() * np.sqrt(periods_per_year),
+            cov_matrix=eq_returns.cov() * periods_per_year,
+            corr_matrix=eq_returns.corr(),
             risk_free_rate=effective_rf,
             nominal_ytm=round(current_nominal_ytm, 6),
             lockup_years=lockup_years,
@@ -507,5 +499,6 @@ class MarketDataLoader:
             market_returns=mkt_ret,
             market_stats=market_stats,
             capm_metrics=capm_metrics,
-            periods_per_year=periods_per_year
+            periods_per_year=periods_per_year,
+            fred_fallback_notice=fred_notice
         )
