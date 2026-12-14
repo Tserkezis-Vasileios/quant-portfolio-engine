@@ -46,6 +46,7 @@ quant-portfolio-engine/
 ├── data_downloader.py   # Stage 2: Yahoo Finance & FRED ingestion, TTL cache, CAPM engine
 ├── optimizer.py         # Stages 3 & 4: Multi-start SLSQP (Max Sharpe / GMV), CAL & reporting
 ├── backtester.py        # Stage 5: Strict 80/20 Out-of-Sample Buy & Hold validation engine
+├── fred_data.csv        # Fallback/cached US Treasury yield data from FRED (αντικατάστησε με το ακριβές όνομα)
 ├── requirements.txt     # Python dependencies
 ├── .market_cache/       # Local CSV cache (git-ignored)
 └── reports/             # Timestamped reports & PNG charts (git-ignored)
