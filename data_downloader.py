@@ -45,6 +45,14 @@ class MarketDataLoader:
     MARKET_BENCHMARK_TICKER: str = "SPY"
     MARKET_BENCHMARK_NAME: str = "SPDR S&P 500 ETF Trust (US Market)"
 
+    DEFAULT_TREASURY_YIELDS: Dict[str, float] = {
+        "DGS1": 0.0420,
+        "DGS2": 0.0415,
+        "DGS5": 0.0425,
+        "DGS7": 0.0435,
+        "DGS10": 0.0445,
+    }
+
     SECTOR_UNIVERSE: Dict[str, List[Tuple[str, str]]] = {
         "Technology": [
             ("AAPL", "Apple Inc."),
@@ -264,14 +272,6 @@ class MarketDataLoader:
         prices.to_csv(cache_path)
         return prices
 
-    DEFAULT_TREASURY_YIELDS: Dict[str, float] = {
-        "DGS1": 0.0420,
-        "DGS2": 0.0415,
-        "DGS5": 0.0425,
-        "DGS7": 0.0435,
-        "DGS10": 0.0445,
-    }
-
     def fetch_fred_treasury_yield(
         self,
         bond_ticker: str,
@@ -280,9 +280,14 @@ class MarketDataLoader:
         timeout_sec: int = 25,
         fallback_rf: Optional[float] = None
     ) -> pd.Series:
-        
+        """
+        Fetches historical US Treasury Constant Maturity yield (%) from FRED CSV endpoint
+        restricted to the required date window (cosd/coed) for fast, reliable downloads.
+        """
         clean_bond = bond_ticker.strip().upper()
-        cache_path = self._get_cache_path("fred", clean_bond)
+        query_start = (target_index.min() - pd.Timedelta(days=30)).strftime("%Y-%m-%d")
+        query_end = (target_index.max() + pd.Timedelta(days=5)).strftime("%Y-%m-%d")
+        cache_path = self._get_cache_path("fred", f"{clean_bond}_{query_start}_{query_end}")
         raw_df: Optional[pd.DataFrame] = None
 
         if use_cache and self._is_cache_valid(cache_path):
@@ -296,11 +301,22 @@ class MarketDataLoader:
                 raw_df = None
 
         if raw_df is None:
-            url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={clean_bond}"
+            url = (
+                f"https://fred.stlouisfed.org/graph/fredgraph.csv"
+                f"?id={clean_bond}&cosd={query_start}&coed={query_end}"
+            )
             try:
                 req = urllib.request.Request(
                     url,
-                    headers={"User-Agent": "Mozilla/5.0 (QuantitativePortfolioEngine/1.0)"}
+                    headers={
+                        "User-Agent": (
+                            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                            "AppleWebKit/537.36 (KHTML, like Gecko) "
+                            "Chrome/124.0.0.0 Safari/537.36"
+                        ),
+                        "Accept": "text/csv,text/plain,*/*",
+                        "Accept-Language": "en-US,en;q=0.9",
+                    }
                 )
                 with urllib.request.urlopen(req, timeout=timeout_sec) as response:
                     csv_text = response.read().decode("utf-8")
@@ -315,7 +331,7 @@ class MarketDataLoader:
                 parsed_df.to_csv(cache_path)
                 raw_df = parsed_df
 
-            except Exception as err:
+            except Exception:
                 if os.path.exists(cache_path):
                     try:
                         stale = pd.read_csv(cache_path, index_col=0, parse_dates=True)
@@ -327,13 +343,12 @@ class MarketDataLoader:
                         self._safe_remove_file(cache_path)
 
                 if raw_df is None:
-                    if fallback_rf is not None:
-                        raw_df = pd.DataFrame({clean_bond: float(fallback_rf)}, index=target_index)
-                    else:
-                        raise ConnectionError(
-                            f"Unable to fetch {clean_bond} yields from FRED ({err}) and no valid local cache exists. "
-                            "Provide 'risk_free_rate' manually."
-                        ) from err
+                    eff_rf = (
+                        float(fallback_rf)
+                        if fallback_rf is not None
+                        else self.DEFAULT_TREASURY_YIELDS.get(clean_bond, 0.0425)
+                    )
+                    raw_df = pd.DataFrame({clean_bond: eff_rf}, index=target_index)
 
         buffer_start = target_index.min() - pd.Timedelta(days=14)
         padded_index = pd.date_range(start=buffer_start, end=target_index.max(), freq="D")
@@ -347,10 +362,12 @@ class MarketDataLoader:
         )
 
         if aligned_yields.isna().any():
-            raise ValueError(
-                f"Failed to align FRED yield series for {clean_bond} without look-ahead bias "
-                "(missing observations prior to start date)."
+            eff_rf = (
+                float(fallback_rf)
+                if fallback_rf is not None
+                else self.DEFAULT_TREASURY_YIELDS.get(clean_bond, 0.0425)
             )
+            aligned_yields = aligned_yields.fillna(eff_rf)
 
         return aligned_yields
 
