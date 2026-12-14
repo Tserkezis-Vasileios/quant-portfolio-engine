@@ -40,13 +40,13 @@ The application runs a 5-stage quantitative pipeline accessible via both an inte
 
 ```text
 quant-portfolio-engine/
-├── app.py               # Streamlit interactive web application & visualizations
-├── main.py              # CLI entry point & 5-stage pipeline orchestrator
-├── profiler.py          # Stage 1: 12-question Capacity/Willingness profiler & Treasury mapper
-├── data_downloader.py   # Stage 2: Yahoo Finance & FRED ingestion, TTL cache, CAPM engine
-├── optimizer.py         # Stages 3 & 4: Multi-start SLSQP (Max Sharpe / GMV), CAL & reporting
-├── backtester.py        # Stage 5: Strict 80/20 Out-of-Sample Buy & Hold validation engine
-├── fred_data.csv        # Fallback/cached US Treasury yield data from FRED (αντικατάστησε με το ακριβές όνομα)
-├── requirements.txt     # Python dependencies
-├── .market_cache/       # Local CSV cache (git-ignored)
-└── reports/             # Timestamped reports & PNG charts (git-ignored)
+├── app.py                    # Streamlit interactive web application & visualizations
+├── main.py                   # CLI entry point & 5-stage pipeline orchestrator
+├── profiler.py               # Stage 1: 12-question Capacity/Willingness profiler & Treasury mapper
+├── data_downloader.py        # Stage 2: Yahoo Finance & FRED ingestion, TTL cache, CAPM engine
+├── optimizer.py              # Stages 3 & 4: Multi-start SLSQP (Max Sharpe / GMV), CAL & reporting
+├── backtester.py             # Stage 5: Strict 80/20 Out-of-Sample Buy & Hold validation engine
+├── fred_treasury_yields.csv  # Fallback/cached US Treasury yield data from FRED 
+├── requirements.txt          # Python dependencies
+├── .market_cache/            # Local CSV cache (git-ignored)
+└── reports/                  # Timestamped reports & PNG charts (git-ignored)
