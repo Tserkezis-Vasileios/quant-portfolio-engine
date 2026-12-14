@@ -264,12 +264,20 @@ class MarketDataLoader:
         prices.to_csv(cache_path)
         return prices
 
+    DEFAULT_TREASURY_YIELDS: Dict[str, float] = {
+        "DGS1": 0.0420,
+        "DGS2": 0.0415,
+        "DGS5": 0.0425,
+        "DGS7": 0.0435,
+        "DGS10": 0.0445,
+    }
+
     def fetch_fred_treasury_yield(
         self,
         bond_ticker: str,
         target_index: pd.DatetimeIndex,
         use_cache: bool = True,
-        timeout_sec: int = 10,
+        timeout_sec: int = 25,
         fallback_rf: Optional[float] = None
     ) -> pd.Series:
         """
