@@ -280,10 +280,7 @@ class MarketDataLoader:
         timeout_sec: int = 25,
         fallback_rf: Optional[float] = None
     ) -> pd.Series:
-        """
-        Fetches historical US Treasury Constant Maturity yield (%) from FRED CSV endpoint
-        without look-ahead bias (forward-fill only from pre-window dates) and without CLI coupling.
-        """
+        
         clean_bond = bond_ticker.strip().upper()
         cache_path = self._get_cache_path("fred", clean_bond)
         raw_df: Optional[pd.DataFrame] = None
