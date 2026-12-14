@@ -1,5 +1,7 @@
 import os
 import hashlib
+import io
+import urllib.request
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional, Tuple
@@ -19,7 +21,7 @@ class MarketDataBundle:
     cov_matrix: pd.DataFrame           # Annualized covariance matrix (Σ)
     corr_matrix: pd.DataFrame          # Correlation matrix (ρ)
     risk_free_rate: float              # Effective annualized Rf (no coupon reinvestment)
-    nominal_ytm: float                 # Raw locked-in nominal YTM from FRED CSV
+    nominal_ytm: float                 # Raw locked-in nominal YTM from FRED CSV / Live
     lockup_years: int                  # Investment horizon T (years)
     bond_ticker: str                   # Selected FRED Treasury ticker (e.g., "DGS5")
     bond_name: str                     # Descriptive name of selected Treasury
@@ -37,14 +39,13 @@ class MarketDataBundle:
 class MarketDataLoader:
     """
     Stage 2: Curated Multi-Sector Asset Universe, Data Ingestion (Yahoo Finance for Equities/SPY
-    + Local/Repo Federal Reserve FRED Dataset for Hold-to-Maturity US Treasury Yields),
+    + Local/Repo Federal Reserve FRED Dataset with fast incremental live tail update),
     Local Caching, and Single-Index CAPM Regression.
     """
 
     MARKET_BENCHMARK_TICKER: str = "SPY"
     MARKET_BENCHMARK_NAME: str = "SPDR S&P 500 ETF Trust (US Market)"
 
-    # Προεπιλεγμένες τιμές ασφαλείας μόνο αν λείπει το αρχείο fred_treasury_yields.csv
     DEFAULT_TREASURY_YIELDS: Dict[str, float] = {
         "DGS1": 0.0420,
         "DGS2": 0.0415,
@@ -275,6 +276,41 @@ class MarketDataLoader:
         prices.to_csv(cache_path)
         return prices
 
+    def _fetch_fred_tail(self, clean_bond: str, tail_start: str, tail_end: str, timeout_sec: int = 5) -> Optional[pd.Series]:
+        """
+        Γρήγορο live check στο FRED μόνο για τις τελευταίες ημέρες μετά την ημερομηνία του στατικού CSV.
+        Αν αποτύχει ή κάνει timeout, επιστρέφει None χωρίς σφάλμα.
+        """
+        url = (
+            f"https://fred.stlouisfed.org/graph/fredgraph.csv"
+            f"?id={clean_bond}&cosd={tail_start}&coed={tail_end}"
+        )
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={
+                    "User-Agent": (
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                        "AppleWebKit/537.36 (KHTML, like Gecko) "
+                        "Chrome/124.0.0.0 Safari/537.36"
+                    ),
+                    "Accept": "text/csv,text/plain,*/*",
+                }
+            )
+            with urllib.request.urlopen(req, timeout=timeout_sec) as response:
+                csv_text = response.read().decode("utf-8")
+
+            parsed_df = pd.read_csv(io.StringIO(csv_text), index_col=0, parse_dates=True)
+            parsed_df.columns = [clean_bond]
+            s = pd.to_numeric(parsed_df[clean_bond], errors="coerce").dropna().sort_index()
+            if s.empty:
+                return None
+            if s.median() > 1.0:
+                s = s / 100.0
+            return s
+        except Exception:
+            return None
+
     def fetch_fred_treasury_yield(
         self,
         bond_ticker: str,
@@ -283,14 +319,16 @@ class MarketDataLoader:
         fallback_rf: Optional[float] = None
     ) -> Tuple[pd.Series, Optional[str]]:
         """
-        Διαβάζει τις ιστορικές αποδόσεις των ομολόγων FRED (2000–σήμερα) απευθείας από
-        το αρχείο 'fred_treasury_yields.csv' του project/repository και τις ευθυγραμμίζει
-        με τις ημερομηνίες των μετοχών (forward-fill μέχρι την τελευταία διαθέσιμη τιμή).
+        1. Διαβάζει πρώτα το στατικό 'fred_treasury_yields.csv' (2000–σήμερα).
+        2. Αν λείπουν νεότερες ημέρες μέχρι το target_index.max(), κάνει ένα γρήγορο
+           προαιρετικό check στο FRED (timeout 5s) για να συμπληρώσει την ουρά (tail).
+           Αν το FRED δεν απαντήσει, κρατάει απλώς την τελευταία τιμή του CSV μέσω ffill().
         """
         clean_bond = bond_ticker.strip().upper()
         notice_msg: Optional[str] = None
         yield_series: Optional[pd.Series] = None
 
+        # Βήμα 1: Ανάγνωση από το fred_treasury_yields.csv
         if os.path.exists(self.fred_csv_path):
             try:
                 fred_df = pd.read_csv(self.fred_csv_path, index_col=0, parse_dates=True)
@@ -298,13 +336,37 @@ class MarketDataLoader:
                 if clean_bond in fred_df.columns:
                     s = pd.to_numeric(fred_df[clean_bond], errors="coerce").dropna().sort_index()
                     if not s.empty:
-                        # Αν το CSV αποθηκεύτηκε σε ποσοστιαίες μονάδες (π.χ. 4.25 αντί 0.0425), το προσαρμόζουμε αυτόματα
                         if s.median() > 1.0:
                             s = s / 100.0
                         yield_series = s
             except Exception:
                 yield_series = None
 
+        # Βήμα 2: Προαιρετικό live check μόνο για τις νεότερες ημέρες μετά το τέλος του CSV
+        if yield_series is not None and target_index.max() > yield_series.index.max():
+            tail_start = (yield_series.index.max() - pd.Timedelta(days=5)).strftime("%Y-%m-%d")
+            tail_end = (target_index.max() + pd.Timedelta(days=2)).strftime("%Y-%m-%d")
+            tail_cache_path = self._get_cache_path("fred_tail", f"{clean_bond}_{tail_start}_{tail_end}")
+
+            tail_series: Optional[pd.Series] = None
+            if use_cache and self._is_cache_valid(tail_cache_path):
+                try:
+                    cached_tail = pd.read_csv(tail_cache_path, index_col=0, parse_dates=True)
+                    if clean_bond in cached_tail.columns:
+                        tail_series = pd.to_numeric(cached_tail[clean_bond], errors="coerce").dropna()
+                except Exception:
+                    self._safe_remove_file(tail_cache_path)
+
+            if tail_series is None:
+                tail_series = self._fetch_fred_tail(clean_bond, tail_start, tail_end, timeout_sec=5)
+                if tail_series is not None and not tail_series.empty:
+                    tail_series.to_frame(name=clean_bond).to_csv(tail_cache_path)
+
+            if tail_series is not None and not tail_series.empty:
+                yield_series = pd.concat([yield_series, tail_series])
+                yield_series = yield_series[~yield_series.index.duplicated(keep="last")].sort_index()
+
+        # Έσχατο fallback μόνο αν λείπει τελείως το fred_treasury_yields.csv
         if yield_series is None:
             eff_rf = (
                 float(fallback_rf)
