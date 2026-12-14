@@ -1,7 +1,5 @@
 import os
 import hashlib
-import io
-import urllib.request
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional, Tuple
@@ -21,7 +19,7 @@ class MarketDataBundle:
     cov_matrix: pd.DataFrame           # Annualized covariance matrix (Σ)
     corr_matrix: pd.DataFrame          # Correlation matrix (ρ)
     risk_free_rate: float              # Effective annualized Rf (no coupon reinvestment)
-    nominal_ytm: float                 # Raw locked-in nominal YTM from FRED
+    nominal_ytm: float                 # Raw locked-in nominal YTM from FRED CSV
     lockup_years: int                  # Investment horizon T (years)
     bond_ticker: str                   # Selected FRED Treasury ticker (e.g., "DGS5")
     bond_name: str                     # Descriptive name of selected Treasury
@@ -33,19 +31,20 @@ class MarketDataBundle:
     market_stats: dict                 # Annualized return & vol of SPY
     capm_metrics: pd.DataFrame         # Slope (Beta), Intercept (Alpha), R-Squared per stock
     periods_per_year: int              # 252 for daily, 12 for monthly
-    fred_fallback_notice: Optional[str] = None  # Ενημερωτικό μήνυμα αν χρησιμοποιηθεί default επιτόκιο
+    fred_fallback_notice: Optional[str] = None
 
 
 class MarketDataLoader:
     """
     Stage 2: Curated Multi-Sector Asset Universe, Data Ingestion (Yahoo Finance for Equities/SPY
-    + Federal Reserve FRED API for Hold-to-Maturity US Treasury Yields), Local Caching,
-    and Single-Index CAPM Regression.
+    + Local/Repo Federal Reserve FRED Dataset for Hold-to-Maturity US Treasury Yields),
+    Local Caching, and Single-Index CAPM Regression.
     """
 
     MARKET_BENCHMARK_TICKER: str = "SPY"
     MARKET_BENCHMARK_NAME: str = "SPDR S&P 500 ETF Trust (US Market)"
 
+    # Προεπιλεγμένες τιμές ασφαλείας μόνο αν λείπει το αρχείο fred_treasury_yields.csv
     DEFAULT_TREASURY_YIELDS: Dict[str, float] = {
         "DGS1": 0.0420,
         "DGS2": 0.0415,
@@ -97,9 +96,17 @@ class MarketDataLoader:
         ]
     }
 
-    def __init__(self, cache_dir: str = ".market_cache", cache_ttl_hours: int = 24):
+    def __init__(
+        self,
+        cache_dir: str = ".market_cache",
+        cache_ttl_hours: int = 24,
+        fred_csv_filename: str = "fred_treasury_yields.csv",
+    ):
         self.cache_dir = cache_dir
         self.cache_ttl = timedelta(hours=cache_ttl_hours)
+        self.fred_csv_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), fred_csv_filename
+        )
         os.makedirs(self.cache_dir, exist_ok=True)
 
     @staticmethod
@@ -273,81 +280,47 @@ class MarketDataLoader:
         bond_ticker: str,
         target_index: pd.DatetimeIndex,
         use_cache: bool = True,
-        timeout_sec: int = 25,
         fallback_rf: Optional[float] = None
     ) -> Tuple[pd.Series, Optional[str]]:
         """
-        1η Επιλογή: Κατέβασμα ιστορικών αποδόσεων από FRED API (με τοπικό cache 24h).
-        2η Επιλογή (αν αποτύχει): Εφαρμογή default τιμής για το ομόλογο και επιστροφή
-        σχετικού ενημερωτικού μηνύματος.
+        Διαβάζει τις ιστορικές αποδόσεις των ομολόγων FRED (2000–σήμερα) απευθείας από
+        το αρχείο 'fred_treasury_yields.csv' του project/repository και τις ευθυγραμμίζει
+        με τις ημερομηνίες των μετοχών (forward-fill μέχρι την τελευταία διαθέσιμη τιμή).
         """
         clean_bond = bond_ticker.strip().upper()
-        query_start = (target_index.min() - pd.Timedelta(days=30)).strftime("%Y-%m-%d")
-        query_end = (target_index.max() + pd.Timedelta(days=5)).strftime("%Y-%m-%d")
-        cache_path = self._get_cache_path("fred", f"{clean_bond}_{query_start}_{query_end}")
-        raw_df: Optional[pd.DataFrame] = None
         notice_msg: Optional[str] = None
+        yield_series: Optional[pd.Series] = None
 
-        # Έλεγχος πρόσφατου cache (από επιτυχημένο live download των τελευταίων 24 ωρών)
-        if use_cache and self._is_cache_valid(cache_path):
+        if os.path.exists(self.fred_csv_path):
             try:
-                cached = pd.read_csv(cache_path, index_col=0, parse_dates=True)
-                if clean_bond not in cached.columns or cached[clean_bond].dropna().empty:
-                    raise ValueError("Invalid FRED cache schema.")
-                raw_df = cached
+                fred_df = pd.read_csv(self.fred_csv_path, index_col=0, parse_dates=True)
+                fred_df.columns = [c.strip().upper() for c in fred_df.columns]
+                if clean_bond in fred_df.columns:
+                    s = pd.to_numeric(fred_df[clean_bond], errors="coerce").dropna().sort_index()
+                    if not s.empty:
+                        # Αν το CSV αποθηκεύτηκε σε ποσοστιαίες μονάδες (π.χ. 4.25 αντί 0.0425), το προσαρμόζουμε αυτόματα
+                        if s.median() > 1.0:
+                            s = s / 100.0
+                        yield_series = s
             except Exception:
-                self._safe_remove_file(cache_path)
-                raw_df = None
+                yield_series = None
 
-        # 1η ΕΠΙΛΟΓΗ: Κατέβασμα από FRED
-        if raw_df is None:
-            url = (
-                f"https://fred.stlouisfed.org/graph/fredgraph.csv"
-                f"?id={clean_bond}&cosd={query_start}&coed={query_end}"
+        if yield_series is None:
+            eff_rf = (
+                float(fallback_rf)
+                if fallback_rf is not None
+                else self.DEFAULT_TREASURY_YIELDS.get(clean_bond, 0.0425)
             )
-            try:
-                req = urllib.request.Request(
-                    url,
-                    headers={
-                        "User-Agent": (
-                            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                            "AppleWebKit/537.36 (KHTML, like Gecko) "
-                            "Chrome/124.0.0.0 Safari/537.36"
-                        ),
-                        "Accept": "text/csv,text/plain,*/*",
-                        "Accept-Language": "en-US,en;q=0.9",
-                    }
-                )
-                with urllib.request.urlopen(req, timeout=timeout_sec) as response:
-                    csv_text = response.read().decode("utf-8")
-
-                parsed_df = pd.read_csv(io.StringIO(csv_text), index_col=0, parse_dates=True)
-                parsed_df.columns = [clean_bond]
-                parsed_df[clean_bond] = pd.to_numeric(parsed_df[clean_bond], errors="coerce") / 100.0
-
-                if parsed_df[clean_bond].dropna().empty:
-                    raise ValueError(f"FRED returned empty/invalid series for {clean_bond}.")
-
-                parsed_df.to_csv(cache_path)
-                raw_df = parsed_df
-
-            except Exception:
-                # 2η ΕΠΙΛΟΓΗ: Default τιμή για το ομόλογο + ενημερωτικό μήνυμα
-                eff_rf = (
-                    float(fallback_rf)
-                    if fallback_rf is not None
-                    else self.DEFAULT_TREASURY_YIELDS.get(clean_bond, 0.0425)
-                )
-                raw_df = pd.DataFrame({clean_bond: eff_rf}, index=target_index)
-                notice_msg = (
-                    f"⚠️ Η σύνδεση με τη βάση δεδομένων της FRED απέτυχε. "
-                    f"Χρησιμοποιείται η προεπιλεγμένη (default) απόδοση {eff_rf:.2%} για το ομόλογο {clean_bond}."
-                )
+            aligned_yields = pd.Series(eff_rf, index=target_index, dtype=float)
+            notice_msg = (
+                f"⚠️ Δεν βρέθηκε το αρχείο '{os.path.basename(self.fred_csv_path)}' για το {clean_bond}. "
+                f"Χρησιμοποιείται η προεπιλεγμένη (default) απόδοση {eff_rf:.2%}."
+            )
+            return aligned_yields, notice_msg
 
         buffer_start = target_index.min() - pd.Timedelta(days=14)
         padded_index = pd.date_range(start=buffer_start, end=target_index.max(), freq="D")
 
-        yield_series = raw_df[clean_bond].sort_index()
         aligned_yields = (
             yield_series
             .reindex(yield_series.index.union(padded_index))
@@ -359,14 +332,9 @@ class MarketDataLoader:
             eff_rf = (
                 float(fallback_rf)
                 if fallback_rf is not None
-                else self.DEFAULT_TREASURY_YIELDS.get(clean_bond, 0.0425)
+                else float(yield_series.iloc[0])
             )
             aligned_yields = aligned_yields.fillna(eff_rf)
-            if notice_msg is None:
-                notice_msg = (
-                    f"⚠️ Ελλιπή ιστορικά στοιχεία από τη FRED για το {clean_bond}. "
-                    f"Συμπληρώθηκαν με την προεπιλεγμένη (default) απόδοση {eff_rf:.2%}."
-                )
 
         return aligned_yields, notice_msg
 
