@@ -33,15 +33,17 @@ class InvestorProfileResult:
 
 class InvestorProfiler:
     """
-    Stage 1: Evaluates Capacity (7 questions) and Willingness (5 questions) on a 1.0–9.0 scale.
+    Stage 1: Evaluates Hard Facts & Constraints (6 questions) and
+    Soft Preferences & Hypothetical Scenarios (6 questions) on a 1.0–9.0 scale.
     Question 1 (Investment Time Horizon / Lock-up Period) jointly determines both
-    the financial time-horizon score and the matching US Treasury maturity (HTM).
+    the objective horizon score and the matching US Treasury maturity (HTM).
     """
 
+    # Group 1: Hard Facts & Constraints (Q1, Q3, Q4, Q5, Q7, Q12 -> Sum of weights = 1.00)
     CAPACITY_QUESTIONS: List[Question] = [
         (
             "1. How long will the full amount stay committed/invested? (Q8)",
-            0.22,
+            0.24,
             [
                 "1 - 1 year (Up to 6-12 months)   (US 1-Year Treasury Bill - DGS1)",
                 "3 - 2 years (2-3 years)          (US 2-Year Treasury Note - DGS2)",
@@ -51,7 +53,66 @@ class InvestorProfiler:
             ],
         ),
         (
-            "2. What is the largest loss on a $50,000 investment you can afford without affecting your lifestyle? (Q2)",
+            "2. How much do you rely on this invested capital to cover regular living expenses? (Q6)",
+            0.18,
+            [
+                "1 - Heavily — I depend on it for essential ongoing expenses",
+                "3 - Significantly — it covers a large share of recurring expenses",
+                "5 - Partially — I use part of it to supplement regular income",
+                "7 - Minimally — only for occasional non-essential expenses",
+                "9 - Not at all — my regular expenses are covered by other income",
+            ],
+        ),
+        (
+            "3. Which option best describes your regular annual income relative to fixed obligations (housing, loans, dependents)? (F1)",
+            0.16,
+            [
+                "1 - Variable or pension income under $50,000; obligations consume nearly all of it",
+                "3 - Regular income under $75,000; tight annual surplus",
+                "5 - Regular salary, business, or pension income ($50,000-$150,000); modest annual surplus",
+                "7 - Regular salary, business, or pension income ($75,000-$300,000); comfortable annual surplus",
+                "9 - Regular income over $300,000; obligations represent a small share of income",
+            ],
+        ),
+        (
+            "4. Which tier best reflects your total assets across cash, investments, and real estate (USD)? (F2)",
+            0.14,
+            [
+                "1 - Under $50,000 total (liquid cash under $10,000, no real estate)",
+                "3 - $50,000-$125,000 total ($10,000-$25,000 liquid, modest investments)",
+                "5 - $50,000-$250,000 total ($10,000-$50,000 liquid, modest investments or property)",
+                "7 - $250,001-$750,000 total ($50,000+ liquid, diversified investments and/or home equity)",
+                "9 - Over $750,000 total ($250,000+ liquid, substantial investments and real estate)",
+            ],
+        ),
+        (
+            "5. Which tier best summarizes your investing experience (past 3 years) and background? (K1)",
+            0.12,
+            [
+                "1 - Beginner: No prior trades (or only Treasury bills/bonds), non-finance background",
+                "3 - Basic: 1-5 trades/year under $25,000 in stocks, bonds, or ETFs; non-finance background",
+                "5 - Moderate: 5-10 trades/year in diversified stocks, bonds, or ETFs",
+                "7 - Intermediate: 6-20 trades/year ($5,000-$100,000) across stocks, bonds, and ETFs",
+                "9 - Advanced: 20+ trades/year (including derivatives or trades over $100,000) or finance degree/1+ year in financial services",
+            ],
+        ),
+        (
+            "6. What is your primary purpose for this investment? (O1)",
+            0.16,
+            [
+                "1 - Capital preservation above all",
+                "3 - Capital preservation with modest income",
+                "5 - Regular income",
+                "7 - Balanced income and capital growth",
+                "9 - Capital growth",
+            ],
+        ),
+    ]
+
+    # Group 2: Soft Preferences & Hypothetical Scenarios (Q2, Q6, Q8, Q9, Q10, Q11 -> Sum of weights = 1.00)
+    WILLINGNESS_QUESTIONS: List[Question] = [
+        (
+            "7. What is the largest loss on a $50,000 investment you can afford without affecting your lifestyle? (Q2)",
             0.16,
             [
                 "1 - $0 (0%)",
@@ -62,40 +123,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "3. How much do you rely on this invested capital to cover regular living expenses? (Q6)",
-            0.16,
-            [
-                "1 - Heavily — I depend on it for essential ongoing expenses",
-                "3 - Significantly — it covers a large share of recurring expenses",
-                "5 - Partially — I use part of it to supplement regular income",
-                "7 - Minimally — only for occasional non-essential expenses",
-                "9 - Not at all — my regular expenses are covered by other income",
-            ],
-        ),
-        (
-            "4. Which option best describes your regular annual income relative to fixed obligations (housing, loans, dependents)? (F1)",
-            0.14,
-            [
-                "1 - Variable or pension income under $50,000; obligations consume nearly all of it",
-                "3 - Regular income under $75,000; tight annual surplus",
-                "5 - Regular salary, business, or pension income ($50,000-$150,000); modest annual surplus",
-                "7 - Regular salary, business, or pension income ($75,000-$300,000); comfortable annual surplus",
-                "9 - Regular income over $300,000; obligations represent a small share of income",
-            ],
-        ),
-        (
-            "5. Which tier best reflects your total assets across cash, investments, and real estate (USD)? (F2)",
-            0.12,
-            [
-                "1 - Under $50,000 total (liquid cash under $10,000, no real estate)",
-                "3 - $50,000-$125,000 total ($10,000-$25,000 liquid, modest investments)",
-                "5 - $50,000-$250,000 total ($10,000-$50,000 liquid, modest investments or property)",
-                "7 - $250,001-$750,000 total ($50,000+ liquid, diversified investments and/or home equity)",
-                "9 - Over $750,000 total ($250,000+ liquid, substantial investments and real estate)",
-            ],
-        ),
-        (
-            "6. How well do you understand that a bond's market price before maturity can differ from its face value at maturity? (Q7)",
+            "8. How well do you understand that a bond's market price before maturity can differ from its face value at maturity? (Q7)",
             0.10,
             [
                 "1 - Not at all — I expect the market price to stay equal to face value at all times",
@@ -106,22 +134,8 @@ class InvestorProfiler:
             ],
         ),
         (
-            "7. Which tier best summarizes your investing experience (past 3 years) and background? (K1)",
-            0.10,
-            [
-                "1 - Beginner: No prior trades (or only Treasury bills/bonds), non-finance background",
-                "3 - Basic: 1-5 trades/year under $25,000 in stocks, bonds, or ETFs; non-finance background",
-                "5 - Moderate: 5-10 trades/year in diversified stocks, bonds, or ETFs",
-                "7 - Intermediate: 6-20 trades/year ($5,000-$100,000) across stocks, bonds, and ETFs",
-                "9 - Advanced: 20+ trades/year (including derivatives or trades over $100,000) or finance degree/1+ year in financial services",
-            ],
-        ),
-    ]
-
-    WILLINGNESS_QUESTIONS: List[Question] = [
-        (
-            "8. If your $50,000 portfolio temporarily fell by -15% (-$7,500), how would you react? (Q3)",
-            0.25,
+            "9. If your $50,000 portfolio temporarily fell by -15% (-$7,500), how would you react? (Q3)",
+            0.22,
             [
                 "1 - Sell immediately to prevent any further decline",
                 "3 - Sell a large share to protect remaining capital",
@@ -131,8 +145,8 @@ class InvestorProfiler:
             ],
         ),
         (
-            "9. Which range of annual outcome on $50,000 do you prefer? (Q4)",
-            0.25,
+            "10. Which range of annual outcome on $50,000 do you prefer? (Q4)",
+            0.22,
             [
                 "1 - Narrow and predictable, even with modest return potential",
                 "3 - Mostly narrow with slight annual variation",
@@ -142,8 +156,8 @@ class InvestorProfiler:
             ],
         ),
         (
-            "10. How do you view risk on a USD investment? (Q1)",
-            0.20,
+            "11. How do you view risk on a USD investment? (Q1)",
+            0.18,
             [
                 "1 - Any temporary drop below my starting amount feels unacceptable",
                 "3 - Short-term dips are uncomfortable even when temporary",
@@ -153,25 +167,14 @@ class InvestorProfiler:
             ],
         ),
         (
-            "11. How comfortable are you if market yields rise by +1% during your commitment period? (Q5)",
-            0.15,
+            "12. How comfortable are you if market yields rise by +1% during your commitment period? (Q5)",
+            0.12,
             [
                 "1 - Not comfortable — I strongly dislike locking in a lower rate",
                 "3 - Slightly comfortable — I prefer minimal rate movement",
                 "5 - Moderately comfortable — I accept some rate movement during the period",
                 "7 - Mostly comfortable — rate shifts bother me only slightly",
                 "9 - Fully comfortable — I accept rate shifts once committed",
-            ],
-        ),
-        (
-            "12. What is your primary purpose for this investment? (O1)",
-            0.15,
-            [
-                "1 - Capital preservation above all",
-                "3 - Capital preservation with modest income",
-                "5 - Regular income",
-                "7 - Balanced income and capital growth",
-                "9 - Capital growth",
             ],
         ),
     ]
@@ -257,13 +260,13 @@ class InvestorProfiler:
 
         if cap_tol < will_tol - 0.05:
             final_tol = cap_tol
-            limiting = "Risk Capacity (Financial constraints limit higher risk)"
+            limiting = "Hard Facts & Constraints (Objective profile limits higher risk)"
         elif will_tol < cap_tol - 0.05:
             final_tol = will_tol
-            limiting = "Risk Willingness (Behavioral comfort limits higher risk)"
+            limiting = "Soft Preferences & Sensitivity (Scenario comfort limits higher risk)"
         else:
             final_tol = min(cap_tol, will_tol)
-            limiting = "Aligned (Capacity and Willingness are consistent)"
+            limiting = "Aligned (Objective constraints and subjective preferences are consistent)"
 
         category, alert = self._classify_profile(final_tol, bond_name)
         w_ra = round(final_tol, 4)
@@ -292,9 +295,9 @@ class InvestorProfiler:
         print("=" * 72)
         print("Answer each question on a scale from 1 (lowest) to 9 (highest).")
 
-        # --- PART 1: RISK CAPACITY (7 QUESTIONS) ---
+        # --- PART 1: HARD FACTS & CONSTRAINTS (6 QUESTIONS) ---
         print("\n" + "-" * 72)
-        print(" [Part 1/2] Objective Financial Risk Capacity (Questions 1–7)")
+        print(" [Part 1/2] Objective Hard Facts & Constraints (Questions 1–6)")
         print("-" * 72)
 
         cap_answers: List[float] = []
@@ -305,9 +308,9 @@ class InvestorProfiler:
                 _, bond_ticker, bond_name = self._map_horizon_to_bond(ans)
                 print(f"   -> Matched Hold-to-Maturity Bond: {bond_name} [{bond_ticker}]")
 
-        # --- PART 2: RISK WILLINGNESS (5 QUESTIONS) ---
+        # --- PART 2: SOFT PREFERENCES & HYPOTHETICAL SCENARIOS (6 QUESTIONS) ---
         print("\n" + "-" * 72)
-        print(" [Part 2/2] Subjective Psychological Risk Willingness (Questions 8–12)")
+        print(" [Part 2/2] Subjective Preferences & Hypothetical Scenarios (Questions 7–12)")
         print("-" * 72)
 
         will_answers: List[float] = []
