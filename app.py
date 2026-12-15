@@ -26,7 +26,7 @@ if not os.path.exists(_config_path):
         )
 
 st.set_page_config(
-    page_title="SmartPortfolio — Markowitz & CAPM Optimizer",
+    page_title="SmartPortfolio",
     page_icon="🟢",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -387,8 +387,8 @@ loader = MarketDataLoader()
 # =====================================================================
 with st.sidebar:
     st.markdown("### 👤 Account & Capital")
-    investor_name = st.text_input("Investor Name", value="Investor").strip() or "Investor"
-    capital = st.number_input("Available Capital ($/€)", min_value=100.0, value=10000.0, step=500.0)
+    investor_name = st.text_input("Name", value="Investor").strip() or "Investor"
+    capital = st.number_input("Available Capital ($)", min_value=100.0, value=10000.0, step=500.0)
 
     st.divider()
     st.markdown("### 📊 Stock Watchlist (5–10)")
@@ -416,7 +416,7 @@ with st.sidebar:
 # =====================================================================
 # STAGE 1: RISK SCORE QUESTIONNAIRE (3 PILLARS)
 # =====================================================================
-with st.expander("🛡️ Step 1: Investor Risk Profile & Investment Horizon (MiFID II / ESMA Assessment)", expanded=True):
+with st.expander("Investor Risk Profile & Investment Horizon (MiFID II / ESMA Assessment)", expanded=True):
     cap_answers = [5.0] * len(profiler.CAPACITY_QUESTIONS)
     will_answers = [5.0] * len(profiler.WILLINGNESS_QUESTIONS)
 
