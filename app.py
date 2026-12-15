@@ -414,26 +414,33 @@ with st.sidebar:
     selected_tickers = [label_to_ticker[lbl] for lbl in selected_labels]
 
 # =====================================================================
-# STAGE 1: RISK SCORE QUESTIONNAIRE
+# STAGE 1: RISK SCORE QUESTIONNAIRE (3 PILLARS)
 # =====================================================================
 with st.expander("🛡️ Βήμα 1: Προφίλ Κινδύνου & Ορίζοντας Επένδυσης (Risk Score Assessment)", expanded=True):
-    col_cap, col_will = st.columns(2, gap="large")
+    cap_answers = [5.0] * len(profiler.CAPACITY_QUESTIONS)
+    will_answers = [5.0] * len(profiler.WILLINGNESS_QUESTIONS)
 
-    cap_answers = []
-    with col_cap:
-        st.markdown("#### 💼 Οικονομική Ικανότητα (Capacity)")
-        for idx, (q_text, _, opts) in enumerate(profiler.CAPACITY_QUESTIONS):
-            choice = st.selectbox(q_text, options=opts, index=2, key=f"cap_{idx}")
-            score = float(choice.split("-")[0].strip())
-            cap_answers.append(score)
+    pillar_sections = profiler.get_ui_sections()
+    pillar_cols = st.columns(3, gap="medium")
 
-    will_answers = []
-    with col_will:
-        st.markdown("#### 🧠 Ψυχολογική Ανοχή (Willingness)")
-        for idx, (q_text, _, opts) in enumerate(profiler.WILLINGNESS_QUESTIONS):
-            choice = st.selectbox(q_text, options=opts, index=2, key=f"will_{idx}")
-            score = float(choice.split("-")[0].strip())
-            will_answers.append(score)
+    q_num = 1
+    for col, section in zip(pillar_cols, pillar_sections):
+        with col:
+            st.markdown(f"#### {section['title']}")
+            st.caption(section["subtitle"])
+            for offset, (q_text, _, opts) in enumerate(section["questions"]):
+                choice = st.selectbox(
+                    f"{q_num}. {q_text.strip()}",
+                    options=opts,
+                    index=2,
+                    key=f"{section['id']}_{offset}",
+                )
+                score = float(choice.split("-")[0].strip())
+                if section["target_list"] == "capacity_answers":
+                    cap_answers[section["start_index"] + offset] = score
+                else:
+                    will_answers[section["start_index"] + offset] = score
+                q_num += 1
 
 # =====================================================================
 # PRIMARY ACTION BUTTON
