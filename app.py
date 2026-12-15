@@ -10,7 +10,7 @@ from optimizer import PortfolioOptimizer
 from profiler import InvestorProfiler
 
 # =====================================================================
-# AUTOMATIC THEME CONFIG (Εξασφαλίζει πράσινο primaryColor αντί κόκκινου)
+# AUTOMATIC THEME CONFIG (Ensures green primaryColor instead of red)
 # =====================================================================
 os.makedirs(".streamlit", exist_ok=True)
 _config_path = os.path.join(".streamlit", "config.toml")
@@ -386,12 +386,12 @@ loader = MarketDataLoader()
 # SIDEBAR: WATCHLIST & ACCOUNT PARAMETERS
 # =====================================================================
 with st.sidebar:
-    st.markdown("### 👤 Λογαριασμός & Κεφάλαιο")
-    investor_name = st.text_input("Όνομα Επενδυτή", value="Investor").strip() or "Investor"
-    capital = st.number_input("Διαθέσιμο Κεφάλαιο ($/€)", min_value=100.0, value=10000.0, step=500.0)
+    st.markdown("### 👤 Account & Capital")
+    investor_name = st.text_input("Investor Name", value="Investor").strip() or "Investor"
+    capital = st.number_input("Available Capital ($/€)", min_value=100.0, value=10000.0, step=500.0)
 
     st.divider()
-    st.markdown("### 📊 Watchlist Επιλογής (5–10)")
+    st.markdown("### 📊 Stock Watchlist (5–10)")
     all_options = []
     label_to_ticker = {}
     ticker_to_company = {}
@@ -407,7 +407,7 @@ with st.sidebar:
         if any(opt.startswith(t + " ") for t in ["AAPL", "MSFT", "JNJ", "JPM", "PG", "XOM"])
     ]
     selected_labels = st.multiselect(
-        "Επιλέξτε 5 έως 10 τίτλους:",
+        "Select 5 to 10 stocks:",
         options=all_options,
         default=default_selection,
     )
@@ -416,7 +416,7 @@ with st.sidebar:
 # =====================================================================
 # STAGE 1: RISK SCORE QUESTIONNAIRE (3 PILLARS)
 # =====================================================================
-with st.expander("🛡️ Βήμα 1: Προφίλ Κινδύνου & Ορίζοντας Επένδυσης (Risk Score Assessment)", expanded=True):
+with st.expander("🛡️ Step 1: Investor Risk Profile & Investment Horizon (MiFID II / ESMA Assessment)", expanded=True):
     cap_answers = [5.0] * len(profiler.CAPACITY_QUESTIONS)
     will_answers = [5.0] * len(profiler.WILLINGNESS_QUESTIONS)
 
@@ -445,14 +445,14 @@ with st.expander("🛡️ Βήμα 1: Προφίλ Κινδύνου & Ορίζο
 # =====================================================================
 # PRIMARY ACTION BUTTON
 # =====================================================================
-run_btn = st.button("⚡ Δημιουργία Smart Portfolio & Backtest", type="primary", use_container_width=True)
+run_btn = st.button("⚡ Build Smart Portfolio & Run Backtest", type="primary", use_container_width=True)
 
 if run_btn:
     if not (5 <= len(selected_tickers) <= 10):
-        st.error(f"Έχετε επιλέξει {len(selected_tickers)} μετοχές. Παρακαλώ επιλέξτε αυστηρά από 5 έως 10 μετοχές.")
+        st.error(f"You have selected {len(selected_tickers)} stocks. Please select strictly between 5 and 10 stocks.")
         st.stop()
 
-    with st.spinner("Συγχρονισμός τιμών αγοράς (Yahoo Finance & FRED) και υπολογισμός βέλτιστου χαρτοφυλακίου..."):
+    with st.spinner("Synchronizing market data (Yahoo Finance & FRED) and computing optimal portfolio..."):
         try:
             profile_result = profiler.evaluate_answers(
                 investor_name=investor_name,
@@ -479,24 +479,24 @@ if run_btn:
                 test_ratio=0.20,
             )
         except Exception as e:
-            st.error(f"Σφάλμα κατά την εκτέλεση: {e}")
+            st.error(f"Execution error: {e}")
             st.stop()
 
     # =================================================================
     # TOP PORTFOLIO KPI STRIP
     # =================================================================
-    st.markdown(f"### 📌 Επισκόπηση Χαρτοφυλακίου — `{profile_result.profile_category}`")
+    st.markdown(f"### 📌 Portfolio Overview — `{profile_result.profile_category}`")
 
     m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("Κατανομή (Ομόλογο / Μετοχές)", f"{profile_result.w_rf:.0%} / {profile_result.w_ra:.0%}")
-    m2.metric("Αναμενόμενη Απόδοση", f"{final_result.total_expected_return:+.2%}")
-    m3.metric("Ετήσια Μεταβλητότητα (σ)", f"{final_result.total_volatility:.2%}")
+    m1.metric("Allocation (Treasury / Equities)", f"{profile_result.w_rf:.0%} / {profile_result.w_ra:.0%}")
+    m2.metric("Expected Return", f"{final_result.total_expected_return:+.2%}")
+    m3.metric("Annual Volatility (σ)", f"{final_result.total_volatility:.2%}")
     m4.metric("Sharpe Ratio", f"{final_result.total_sharpe_ratio:.3f}")
     m5.metric("Portfolio Beta (vs SPY)", f"{final_result.total_portfolio_beta:.3f}")
 
     st.success(
-        f"**Στρατηγική Σύσταση:** {profile_result.behavioral_alert}  |  "
-        f"**Risk-Free Ομόλογο (HTM):** {profile_result.bond_name} (`{profile_result.bond_ticker}`)"
+        f"**Strategic Guidance:** {profile_result.behavioral_alert}  |  "
+        f"**Risk-Free Treasury (HTM):** {profile_result.bond_name} (`{profile_result.bond_ticker}`)"
     )
 
     # =================================================================
@@ -522,13 +522,13 @@ if run_btn:
             )
             alloc_rows.append({
                 "Ticker": asset,
-                "Asset / Εταιρεία": company_label,
-                "Κατηγορία": "Treasury Bond" if is_bond else "Equity",
-                "Βάρος Equity": "-" if is_bond else f"{eq_port.weights[asset]:.2%}",
+                "Asset / Company": company_label,
+                "Asset Class": "Treasury Bond" if is_bond else "Equity",
+                "Equity Weight": "-" if is_bond else f"{eq_port.weights[asset]:.2%}",
                 "Beta": "0.000" if is_bond else f"{market_data.capm_metrics.loc[asset, 'Beta (Slope)']:.3f}",
                 "Alpha": "0.00%" if is_bond else f"{market_data.capm_metrics.loc[asset, 'Alpha (Intercept)']:+.2%}",
-                "Κατανομή (%)": f"{weight:.2%}",
-                "Επένδυση ($/€)": f"{weight * capital:,.2f}",
+                "Total Allocation (%)": f"{weight:.2%}",
+                "Investment ($/€)": f"{weight * capital:,.2f}",
             })
         st.dataframe(pd.DataFrame(alloc_rows), use_container_width=True, hide_index=True)
 
@@ -541,7 +541,7 @@ if run_btn:
 
             c1, c2 = st.columns(2)
             with c1:
-                st.image(w_png, caption="Κατανομή Βαρών & Όρια Κινδύνου", use_container_width=True)
+                st.image(w_png, caption="Asset Weights & Concentration Bounds", use_container_width=True)
             with c2:
                 st.image(ef_png, caption="Markowitz Efficient Frontier & Capital Allocation Line", use_container_width=True)
 
@@ -562,7 +562,7 @@ if run_btn:
             with tempfile.TemporaryDirectory() as tmpdir:
                 corr_png = os.path.join(tmpdir, "corr.png")
                 optimizer.save_correlation_heatmap(market_data, investor_name, corr_png)
-                st.image(corr_png, caption="Πίνακας Συσχετίσεων (Correlation Matrix)", use_container_width=True)
+                st.image(corr_png, caption="Asset Correlation Matrix", use_container_width=True)
 
     with tab_bt:
         st.markdown(
@@ -585,9 +585,9 @@ if run_btn:
             investor_name=investor_name,
             backtest=backtest_result,
         )
-        st.info("Η αναλυτική αναφορά βελτιστοποίησης και backtesting είναι έτοιμη για λήψη σε μορφή κειμένου (.txt).")
+        st.info("The detailed optimization and backtesting report is ready for download as a text file (.txt).")
         st.download_button(
-            label="⬇️ Λήψη Πλήρους Αναφοράς (.txt)",
+            label="⬇️ Download Full Report (.txt)",
             data=report_text.encode("utf-8"),
             file_name=f"{investor_name.replace(' ', '_')}_portfolio_report.txt",
             mime="text/plain",
