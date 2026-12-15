@@ -10,6 +10,8 @@ HORIZON_TO_BOND_MAP: Dict[int, Tuple[int, str, str]] = {
     9: (10, "DGS10", "US 10-Year Treasury Note (Hold-to-Maturity)"),
 }
 
+Question = Tuple[str, float, List[str]]
+
 
 @dataclass
 class InvestorProfileResult:
@@ -36,154 +38,156 @@ class InvestorProfiler:
     the financial time-horizon score and the matching US Treasury maturity (HTM).
     """
 
-    CAPACITY_QUESTIONS: List[Tuple[str, float, List[str]]] = [
+    CAPACITY_QUESTIONS: List[Question] = [
         (
-            "1. Investment Time Horizon & Lock-Up Period (How long will this portfolio remain invested without intervention?)",
+            "1. How long will the full amount stay committed/invested? (Q8)",
             0.22,
             [
-                "1 - 1 year   (US 1-Year Treasury Bill - DGS1)",
-                "3 - 2 years  (US 2-Year Treasury Note - DGS2)",
-                "5 - 5 years  (US 5-Year Treasury Note - DGS5)",
-                "7 - 7 years  (US 7-Year Treasury Note - DGS7)",
-                "9 - 10 years (US 10-Year Treasury Note - DGS10)",
+                "1 - 1 year (Up to 6-12 months)   (US 1-Year Treasury Bill - DGS1)",
+                "3 - 2 years (2-3 years)          (US 2-Year Treasury Note - DGS2)",
+                "5 - 5 years                      (US 5-Year Treasury Note - DGS5)",
+                "7 - 7 years                      (US 7-Year Treasury Note - DGS7)",
+                "9 - 10 years (7-10 years)        (US 10-Year Treasury Note - DGS10)",
             ],
         ),
         (
-            "2. Emergency Liquidity Reserve (Months of living expenses in cash/savings)",
+            "2. What is the largest loss on a $50,000 investment you can afford without affecting your lifestyle? (Q2)",
             0.16,
             [
-                "1 - Less than 2 months",
-                "3 - 2 to 4 months",
-                "5 - 4 to 6 months",
-                "7 - 6 to 12 months",
-                "9 - Over 12 months",
+                "1 - $0 (0%)",
+                "3 - Up to $1,500 (-3%)",
+                "5 - Up to $2,500 (-5%)",
+                "7 - Up to $3,500 (-7%)",
+                "9 - Up to $5,000 (-10%)",
             ],
         ),
         (
-            "3. Income Stability & Predictability",
+            "3. How much do you rely on this invested capital to cover regular living expenses? (Q6)",
             0.16,
             [
-                "1 - Unstable / irregular income",
-                "3 - Variable / commission-based income",
-                "5 - Moderately steady income",
-                "7 - Stable salaried / professional career",
-                "9 - Highly secure, diversified income streams",
+                "1 - Heavily — I depend on it for essential ongoing expenses",
+                "3 - Significantly — it covers a large share of recurring expenses",
+                "5 - Partially — I use part of it to supplement regular income",
+                "7 - Minimally — only for occasional non-essential expenses",
+                "9 - Not at all — my regular expenses are covered by other income",
             ],
         ),
         (
-            "4. Monthly Savings Capacity (Surplus after fixed obligations)",
+            "4. Which option best describes your regular annual income relative to fixed obligations (housing, loans, dependents)? (F1)",
             0.14,
             [
-                "1 - No monthly surplus / living paycheck to paycheck",
-                "3 - Less than 5% of net income",
-                "5 - 5% to 15% of net income",
-                "7 - 15% to 25% of net income",
-                "9 - Over 25% of net income",
+                "1 - Variable or pension income under $50,000; obligations consume nearly all of it",
+                "3 - Regular income under $75,000; tight annual surplus",
+                "5 - Regular salary, business, or pension income ($50,000-$150,000); modest annual surplus",
+                "7 - Regular salary, business, or pension income ($75,000-$300,000); comfortable annual surplus",
+                "9 - Regular income over $300,000; obligations represent a small share of income",
             ],
         ),
         (
-            "5. Net Worth Proportion (Share of total liquid net worth invested here)",
+            "5. Which tier best reflects your total assets across cash, investments, and real estate (USD)? (F2)",
             0.12,
             [
-                "1 - Over 75% of total liquid net worth",
-                "3 - 50% to 75%",
-                "5 - 30% to 50%",
-                "7 - 15% to 30%",
-                "9 - Under 15%",
+                "1 - Under $50,000 total (liquid cash under $10,000, no real estate)",
+                "3 - $50,000-$125,000 total ($10,000-$25,000 liquid, modest investments)",
+                "5 - $50,000-$250,000 total ($10,000-$50,000 liquid, modest investments or property)",
+                "7 - $250,001-$750,000 total ($50,000+ liquid, diversified investments and/or home equity)",
+                "9 - Over $750,000 total ($250,000+ liquid, substantial investments and real estate)",
             ],
         ),
         (
-            "6. Debt-to-Income & Fixed Financial Liabilities",
+            "6. How well do you understand that a bond's market price before maturity can differ from its face value at maturity? (Q7)",
             0.10,
             [
-                "1 - Heavy high-interest debt burden (>45% of income)",
-                "3 - Significant debt obligations (30% to 45%)",
-                "5 - Manageable mortgage/loans (15% to 30%)",
-                "7 - Low debt obligations (<15% of income)",
-                "9 - Debt-free",
+                "1 - Not at all — I expect the market price to stay equal to face value at all times",
+                "3 - Limited — I have heard bond prices move, but do not know why",
+                "5 - Basically — I know the price can move before maturity, though I am unsure how much",
+                "7 - Good — I understand yields and bond prices move inversely before maturity",
+                "9 - Fully — I understand market prices fluctuate with yields before maturity, while face value applies at maturity",
             ],
         ),
         (
-            "7. Upcoming Major Cash Outflows (Home purchase, tuition, medical, business)",
+            "7. Which tier best summarizes your investing experience (past 3 years) and background? (K1)",
             0.10,
             [
-                "1 - Major mandatory expense within 12 months",
-                "3 - Significant planned expense in 1 to 2 years",
-                "5 - Moderate planned expense in 3 to 5 years",
-                "7 - Minor or distant (>5 years) cash needs",
-                "9 - No major anticipated cash outflows",
+                "1 - Beginner: No prior trades (or only Treasury bills/bonds), non-finance background",
+                "3 - Basic: 1-5 trades/year under $25,000 in stocks, bonds, or ETFs; non-finance background",
+                "5 - Moderate: 5-10 trades/year in diversified stocks, bonds, or ETFs",
+                "7 - Intermediate: 6-20 trades/year ($5,000-$100,000) across stocks, bonds, and ETFs",
+                "9 - Advanced: 20+ trades/year (including derivatives or trades over $100,000) or finance degree/1+ year in financial services",
             ],
         ),
     ]
 
-    WILLINGNESS_QUESTIONS: List[Tuple[str, float, List[str]]] = [
+    WILLINGNESS_QUESTIONS: List[Question] = [
         (
-            "8. Reaction to a Sudden 20% Portfolio Drop",
+            "8. If your $50,000 portfolio temporarily fell by -15% (-$7,500), how would you react? (Q3)",
             0.25,
             [
-                "1 - Sell everything immediately to stop further losses",
-                "3 - Sell a major portion and move to cash",
-                "5 - Hold anxiously and wait for recovery",
-                "7 - Stay calm and stick to the long-term plan",
-                "9 - View it as a buying opportunity and invest more",
+                "1 - Sell immediately to prevent any further decline",
+                "3 - Sell a large share to protect remaining capital",
+                "5 - Reduce part of the position to lower short-term swings",
+                "7 - Hold most of the position and monitor closely",
+                "9 - Hold the position and stick to the original timeframe",
             ],
         ),
         (
-            "9. Preferred Return vs. Volatility Trade-Off",
+            "9. Which range of annual outcome on $50,000 do you prefer? (Q4)",
             0.25,
             [
-                "1 - Capital preservation above all (minimal fluctuations)",
-                "3 - Mostly stability with modest growth",
-                "5 - Balanced mix of stability and growth",
-                "7 - Strong long-term growth despite noticeable swings",
-                "9 - Maximum long-term growth regardless of severe volatility",
+                "1 - Narrow and predictable, even with modest return potential",
+                "3 - Mostly narrow with slight annual variation",
+                "5 - Moderate swings with balanced return potential",
+                "7 - Noticeable swings for above-average return potential",
+                "9 - Wider swings in exchange for higher return potential",
             ],
         ),
         (
-            "10. Maximum Tolerable 1-Year Drawdown Before Losing Sleep",
+            "10. How do you view risk on a USD investment? (Q1)",
             0.20,
             [
-                "1 - Up to -5% maximum loss",
-                "3 - Up to -10% loss",
-                "5 - Up to -15% loss",
-                "7 - Up to -25% loss",
-                "9 - Over -30% drawdown is acceptable for long-term upside",
+                "1 - Any temporary drop below my starting amount feels unacceptable",
+                "3 - Short-term dips are uncomfortable even when temporary",
+                "5 - A prolonged loss lasting more than a year is my main concern",
+                "7 - Both multi-year losses and inflation matter equally",
+                "9 - Losing purchasing power to U.S. inflation over time is my main concern",
             ],
         ),
         (
-            "11. Prior Experience with Equities & Market Cycles",
+            "11. How comfortable are you if market yields rise by +1% during your commitment period? (Q5)",
             0.15,
             [
-                "1 - None (first-time investor)",
-                "3 - Basic familiarity (savings/bonds/index funds)",
-                "5 - Moderate experience through at least one market correction",
-                "7 - Experienced equity investor comfortable with drawdowns",
-                "9 - Extensive multi-cycle experience across volatile assets",
+                "1 - Not comfortable — I strongly dislike locking in a lower rate",
+                "3 - Slightly comfortable — I prefer minimal rate movement",
+                "5 - Moderately comfortable — I accept some rate movement during the period",
+                "7 - Mostly comfortable — rate shifts bother me only slightly",
+                "9 - Fully comfortable — I accept rate shifts once committed",
             ],
         ),
         (
-            "12. Decision-Making Style Under Market Uncertainty",
+            "12. What is your primary purpose for this investment? (O1)",
             0.15,
             [
-                "1 - Strongly prefer guaranteed outcomes over uncertain gains",
-                "3 - Prefer low-risk options even if returns lag inflation",
-                "5 - Willing to accept moderate uncertainty for reasonable returns",
-                "7 - Comfortable taking calculated risks for higher expected return",
-                "9 - Actively embrace risk/volatility to maximize wealth",
+                "1 - Capital preservation above all",
+                "3 - Capital preservation with modest income",
+                "5 - Regular income",
+                "7 - Balanced income and capital growth",
+                "9 - Capital growth",
             ],
         ),
     ]
 
-    def _ask_score(self, prompt_text: str, options: List[str]) -> float:
+    @staticmethod
+    def _ask_score(prompt_text: str, options: List[str]) -> float:
         print(f"\n{prompt_text}")
-        for opt in options:
-            print(f"   {opt}")
+        for option in options:
+            print(f"   {option}")
+
         while True:
             raw = input("   Enter score (1 to 9): ").strip()
             try:
-                val = float(raw)
-                if 1.0 <= val <= 9.0:
-                    return val
+                value = float(raw)
+                if 1.0 <= value <= 9.0:
+                    return value
                 print("   [!] Please enter a number between 1 and 9.")
             except ValueError:
                 print("   [!] Invalid input. Enter a numeric score (1–9).")
@@ -194,32 +198,36 @@ class InvestorProfiler:
         nearest_anchor = min(HORIZON_TO_BOND_MAP.keys(), key=lambda k: abs(k - q1_score))
         return HORIZON_TO_BOND_MAP[nearest_anchor]
 
-    def _classify_profile(self, final_tol: float, bond_name: str) -> Tuple[str, str]:
+    @staticmethod
+    def _classify_profile(final_tol: float, bond_name: str) -> Tuple[str, str]:
         if final_tol < 0.20:
             return (
                 "Highly Conservative (Highly Risk-Averse)",
                 f"Prioritize capital preservation; heavy allocation to {bond_name}.",
             )
-        elif final_tol < 0.40:
+        if final_tol < 0.40:
             return (
                 "Conservative (Risk-Averse)",
                 "Focus on downside protection with a modest equity sleeve for inflation defense.",
             )
-        elif final_tol < 0.65:
+        if final_tol < 0.65:
             return (
                 "Moderate (Balanced)",
                 "Balanced risk-return posture combining Treasury stability with diversified equity growth.",
             )
-        elif final_tol < 0.85:
+        if final_tol < 0.85:
             return (
                 "Growth-Oriented",
                 "Long-term capital appreciation focus; majority allocation to equities with moderate bond buffer.",
             )
-        else:
-            return (
-                "Aggressive (Risk-Seeking)",
-                "Maximum growth orientation; high equity exposure with concentrated conviction weights.",
-            )
+        return (
+            "Aggressive (Risk-Seeking)",
+            "Maximum growth orientation; high equity exposure with concentrated conviction weights.",
+        )
+
+    @staticmethod
+    def _score_to_tolerance(weighted_score: float) -> float:
+        return 0.05 + ((weighted_score - 1.0) / 8.0) * 0.90
 
     def evaluate_answers(
         self,
@@ -237,15 +245,15 @@ class InvestorProfiler:
             ans * weight
             for ans, (_, weight, _) in zip(capacity_answers, self.CAPACITY_QUESTIONS)
         )
-        lockup_years, bond_ticker, bond_name = self._map_horizon_to_bond(capacity_answers[0])
-
         will_score = sum(
             ans * weight
             for ans, (_, weight, _) in zip(willingness_answers, self.WILLINGNESS_QUESTIONS)
         )
 
-        cap_tol = 0.05 + ((cap_score - 1.0) / 8.0) * 0.90
-        will_tol = 0.05 + ((will_score - 1.0) / 8.0) * 0.90
+        lockup_years, bond_ticker, bond_name = self._map_horizon_to_bond(capacity_answers[0])
+
+        cap_tol = self._score_to_tolerance(cap_score)
+        will_tol = self._score_to_tolerance(will_score)
 
         if cap_tol < will_tol - 0.05:
             final_tol = cap_tol
@@ -288,8 +296,8 @@ class InvestorProfiler:
         print("\n" + "-" * 72)
         print(" [Part 1/2] Objective Financial Risk Capacity (Questions 1–7)")
         print("-" * 72)
-        cap_answers: List[float] = []
 
+        cap_answers: List[float] = []
         for idx, (q_text, _, opts) in enumerate(self.CAPACITY_QUESTIONS):
             ans = self._ask_score(q_text, opts)
             cap_answers.append(ans)
@@ -301,6 +309,7 @@ class InvestorProfiler:
         print("\n" + "-" * 72)
         print(" [Part 2/2] Subjective Psychological Risk Willingness (Questions 8–12)")
         print("-" * 72)
+
         will_answers: List[float] = []
         for q_text, _, opts in self.WILLINGNESS_QUESTIONS:
             ans = self._ask_score(q_text, opts)
