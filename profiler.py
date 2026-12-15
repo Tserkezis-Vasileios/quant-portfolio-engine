@@ -42,7 +42,7 @@ class InvestorProfiler:
     CAPACITY_QUESTIONS: List[Question] = [
         # --- PILLAR 1: FINANCIAL SITUATION & ABILITY TO BEAR LOSSES (idx 0..3, sum = 1.00) ---
         (
-            "1. How stable and sufficient is your regular annual income relative to fixed obligations (housing, debt, dependents)?",
+            " How stable and sufficient is your regular annual income relative to fixed obligations (housing, debt, dependents)?",
             0.30,
             [
                 "1 - Unstable or low income (<$50,000); fixed obligations consume nearly all cash flow",
@@ -53,7 +53,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "2. What is your total net worth across liquid emergency cash, marketable securities, and real estate?",
+            " What is your total net worth across liquid emergency cash, marketable securities, and real estate?",
             0.25,
             [
                 "1 - Under $50,000 total (under $10,000 in liquid emergency cash)",
@@ -64,7 +64,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "3. How much do you rely on this portfolio to fund ongoing living expenses or scheduled cash outflows?",
+            " How much do you rely on this portfolio to fund ongoing living expenses or scheduled cash outflows?",
             0.25,
             [
                 "1 - Heavily — I depend on regular withdrawals for essential living expenses",
@@ -75,7 +75,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "4. What is the maximum temporary drawdown on a $50,000 portfolio your finances can absorb without forcing liquidation?",
+            " What is the maximum temporary drawdown on a $50,000 portfolio your finances can absorb without forcing liquidation?",
             0.20,
             [
                 "1 - $0 to $1,000 (0% to -2%) — Any meaningful drop impairs near-term obligations",
@@ -87,7 +87,7 @@ class InvestorProfiler:
         ),
         # --- PILLAR 3: KNOWLEDGE & EXPERIENCE (idx 4..6, sum = 1.00) ---
         (
-            "10. What is your prior transaction history and familiarity with equities, ETFs, and government bonds?",
+            " What is your prior transaction history and familiarity with equities, ETFs, and government bonds?",
             0.35,
             [
                 "1 - Beginner — No prior market trades; non-finance background",
@@ -98,7 +98,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "11. How well do you understand that while a US Treasury held to maturity returns par value, selling early exposes you to interest-rate price risk?",
+            " How well do you understand that while a US Treasury held to maturity returns par value, selling early exposes you to interest-rate price risk?",
             0.35,
             [
                 "1 - Not at all — I assume a Treasury bond's market value never fluctuates",
@@ -109,7 +109,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "12. How well do you understand single-stock concentration risk vs. diversification against a market benchmark (SPY)?",
+            " How well do you understand single-stock concentration risk vs. diversification against a market benchmark (SPY)?",
             0.30,
             [
                 "1 - Not at all — Unfamiliar with diversification, beta, or single-stock volatility",
@@ -124,7 +124,7 @@ class InvestorProfiler:
     # --- PILLAR 2: INVESTMENT OBJECTIVES, HORIZON & RISK TOLERANCE (idx 0..4, sum = 1.00) ---
     WILLINGNESS_QUESTIONS: List[Question] = [
         (
-            "5. How long can this capital remain fully committed without early withdrawal (matching your Hold-to-Maturity US Treasury horizon, no coupon reinvestment)?",
+            " How long can this capital remain fully committed without early withdrawal (matching your Hold-to-Maturity US Treasury horizon, no coupon reinvestment)?",
             0.25,
             [
                 "1 - 1 year (Up to 12 months)     -> US 1-Year Treasury Bill [FRED: DGS1]",
@@ -135,7 +135,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "6. What is your primary objective for combining US Treasuries with a customized 5–10 stock portfolio?",
+            " What is your primary objective for combining US Treasuries with a customized 5–10 stock portfolio?",
             0.15,
             [
                 "1 - Strict capital preservation — Protect principal above all else",
@@ -146,7 +146,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "7. Suppose your portfolio's equity sleeve drops -15% during a broader S&P 500 (SPY) sell-off while your Treasury allocation holds steady. How would you react?",
+            " Suppose your portfolio's equity sleeve drops -15% during a broader S&P 500 (SPY) sell-off while your Treasury allocation holds steady. How would you react?",
             0.25,
             [
                 "1 - Liquidate the entire portfolio immediately to prevent any further loss",
@@ -157,7 +157,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "8. When optimizing your risky equity portfolio (5–10 stocks), which risk-return trade-off aligns best with your comfort level?",
+            " When optimizing your risky equity portfolio (5–10 stocks), which risk-return trade-off aligns best with your comfort level?",
             0.20,
             [
                 "1 - Minimum Variance priority — Prioritize the lowest possible volatility, even with modest returns",
@@ -168,7 +168,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "9. Which type of investment risk concerns you more over your investment horizon?",
+            " Which type of investment risk concerns you more over your investment horizon?",
             0.15,
             [
                 "1 - Any short-term drop below my initial invested capital is unacceptable",
