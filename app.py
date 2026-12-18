@@ -285,11 +285,14 @@ with st.sidebar:
     selected_tickers = [label_to_ticker[lbl] for lbl in selected_labels]
 
 # =====================================================================
-# STAGE 1: RISK SCORE QUESTIONNAIRE (3 PILLARS)
+# STAGE 1: RISK SCORE QUESTIONNAIRE (3 PILLARS — NO DEFAULT, NO TEXT)
 # =====================================================================
+SCORE_CHOICES = [1.0, 3.0, 5.0, 7.0, 9.0]
+
 with st.expander("Investor Risk Profile & Investment Horizon (MiFID II / ESMA Assessment)", expanded=True):
-    cap_answers = [5.0] * len(profiler.CAPACITY_QUESTIONS)
-    will_answers = [5.0] * len(profiler.WILLINGNESS_QUESTIONS)
+    cap_answers: list[float | None] = [None] * len(profiler.CAPACITY_QUESTIONS)
+    will_answers: list[float | None] = [None] * len(profiler.WILLINGNESS_QUESTIONS)
+    question_meta: list[tuple[int, str, int]] = []
 
     pillar_sections = profiler.get_ui_sections()
     pillar_cols = st.columns(3, gap="medium")
@@ -300,35 +303,75 @@ with st.expander("Investor Risk Profile & Investment Horizon (MiFID II / ESMA As
             st.markdown(f"#### {section['title']}")
             st.caption(section["subtitle"])
             for offset, (q_text, _, opts) in enumerate(section["questions"]):
-                choice = st.selectbox(
-                    f"{q_num}. {q_text.strip()}",
-                    options=opts,
-                    index=2,
-                    key=f"{section['id']}_{offset}",
-                )
-                score = float(choice.split("-")[0].strip())
-                if section["target_list"] == "capacity_answers":
-                    cap_answers[section["start_index"] + offset] = score
+                st.markdown(f"**{q_num}. {q_text.strip()}**")
+                with st.expander("Κλίμακα επιλογών (1–9)", expanded=False):
+                    for opt in opts:
+                        st.caption(f"• {opt}")
+
+                if hasattr(st, "pills"):
+                    selected_score = st.pills(
+                        label=f"Βαθμολογία Ερώτησης {q_num}",
+                        options=SCORE_CHOICES,
+                        default=None,
+                        selection_mode="single",
+                        format_func=lambda s: f"{int(s)}",
+                        key=f"{section['id']}_{offset}",
+                        label_visibility="collapsed",
+                    )
                 else:
-                    will_answers[section["start_index"] + offset] = score
+                    selected_score = st.radio(
+                        label=f"Βαθμολογία Ερώτησης {q_num}",
+                        options=SCORE_CHOICES,
+                        index=None,
+                        horizontal=True,
+                        format_func=lambda s: f"{int(s)}",
+                        key=f"{section['id']}_{offset}",
+                        label_visibility="collapsed",
+                    )
+
+                target_list = section["target_list"]
+                target_idx = section["start_index"] + offset
+                if target_list == "capacity_answers":
+                    cap_answers[target_idx] = selected_score
+                else:
+                    will_answers[target_idx] = selected_score
+
+                question_meta.append((q_num, target_list, target_idx))
                 q_num += 1
 
 # =====================================================================
 # PRIMARY ACTION BUTTON
 # =====================================================================
-run_btn = st.button("⚡ Build All 8 Portfolios & Run Backtest", type="primary", use_container_width=True)
+run_btn = st.button("⚡ Build All 8 Portfolios & Run Backtest", type="primary", width="stretch")
 
 if run_btn:
+    missing_questions = [
+        q_idx
+        for q_idx, target_list, target_idx in question_meta
+        if (cap_answers[target_idx] if target_list == "capacity_answers" else will_answers[target_idx]) is None
+    ]
+
+    if missing_questions:
+        missing_str = ", ".join(f"Ε{n}" for n in missing_questions)
+        st.error(
+            f"Δεν έχουν απαντηθεί όλες οι ερωτήσεις του ερωτηματολογίου. "
+            f"Παρακαλώ επιλέξτε βαθμολογία (1, 3, 5, 7 ή 9) για: {missing_str}."
+        )
+        st.stop()
+
     if not (5 <= len(selected_tickers) <= 10):
         st.error(f"You have selected {len(selected_tickers)} stocks. Please select strictly between 5 and 10 stocks.")
         st.stop()
+
+    clean_cap_answers = [float(x) for x in cap_answers if x is not None]
+    clean_will_answers = [float(x) for x in will_answers if x is not None]
 
     with st.spinner("Downloading market data and optimizing all 8 portfolios..."):
         try:
             profile_result = profiler.evaluate_answers(
                 investor_name=investor_name,
-                capacity_answers=cap_answers,
-                willingness_answers=will_answers,
+                capacity_answers=clean_cap_answers,
+                willingness_answers=clean_will_answers,
             )
 
             market_data = loader.prepare_market_data(
@@ -373,7 +416,7 @@ if "eight_results" in st.session_state:
     optimizer = PortfolioOptimizer()
 
     st.markdown(f"### 📌 Profile: `{profile_result.profile_category}` — 8 Optimized Portfolios")
-    st.dataframe(optimizer.build_comparison_table(eight_results), use_container_width=True, hide_index=True)
+    st.dataframe(optimizer.build_comparison_table(eight_results), width="stretch", hide_index=True)
 
     tab_detail, tab_matrix, tab_capm, tab_bt, tab_report = st.tabs([
         "💼 Portfolio Details",
@@ -411,7 +454,7 @@ if "eight_results" in st.session_state:
                 "Total Weight": f"{weight:.2%}",
                 "Amount ($/€)": f"{weight * capital:,.2f}",
             })
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
     with tab_matrix:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -426,10 +469,10 @@ if "eight_results" in st.session_state:
 
             c1, c2 = st.columns(2)
             with c1:
-                st.image(w_png, caption="8-Portfolio Weight Matrix (%)", use_container_width=True)
+                st.image(w_png, caption="8-Portfolio Weight Matrix (%)", width="stretch")
             with c2:
                 if has_ef:
-                    st.image(ef_png, caption="Efficient Frontier & CAL (Max Sharpe 0-100%)", use_container_width=True)
+                    st.image(ef_png, caption="Efficient Frontier & CAL (Max Sharpe 0-100%)", width="stretch")
                 else:
                     st.info("Η μέθοδος save_efficient_frontier_plot δεν βρέθηκε στον PortfolioOptimizer.")
 
@@ -443,19 +486,19 @@ if "eight_results" in st.session_state:
                 "Alpha": market_data.capm_metrics["Alpha (Intercept)"].map("{:+.2%}".format),
                 "R²": market_data.capm_metrics["R_Squared"].map("{:.2%}".format),
             })
-            st.dataframe(capm_display, use_container_width=True)
+            st.dataframe(capm_display, width="stretch")
         with col_right:
             with tempfile.TemporaryDirectory() as tmpdir:
                 corr_png = os.path.join(tmpdir, "corr.png")
                 optimizer.save_correlation_heatmap(market_data, investor_name, corr_png)
-                st.image(corr_png, caption="Asset Correlation Matrix", use_container_width=True)
+                st.image(corr_png, caption="Asset Correlation Matrix", width="stretch")
 
     with tab_bt:
         st.markdown(
             f"**Train:** `{multi_backtest['train_start']}` → `{multi_backtest['train_end']}` ({multi_backtest['train_obs']} obs)  |  "
             f"**Test:** `{multi_backtest['test_start']}` → `{multi_backtest['test_end']}` ({multi_backtest['test_obs']} obs)"
         )
-        st.dataframe(multi_backtest["summary_table"], use_container_width=True, hide_index=True)
+        st.dataframe(multi_backtest["summary_table"], width="stretch", hide_index=True)
 
         curves_df = multi_backtest["equity_curves"].copy()
         date_col = curves_df.index.name or "Date"
@@ -465,12 +508,10 @@ if "eight_results" in st.session_state:
             .melt(id_vars=date_col, var_name="Strategy", value_name="Value")
         )
 
-        # Αυτόματο zoom στον άξονα Y ώστε να φαίνονται καθαρά οι διαφορές
         y_min = float(df_long["Value"].min())
         y_max = float(df_long["Value"].max())
         pad = max((y_max - y_min) * 0.12, 100.0)
 
-        # 4 αποχρώσεις κόκκινου (Markowitz Min-Var) + 4 αποχρώσεις μπλε (Max Sharpe) + Benchmark
         color_domain = [
             "Markowitz Min-Var (0-100%)",
             "Markowitz Min-Var (0-50%)",
@@ -483,18 +524,17 @@ if "eight_results" in st.session_state:
             f"Benchmark ({market_data.market_ticker})",
         ]
         color_range = [
-            "#7f1d1d",  # Σκούρο κόκκινο (0-100%)
-            "#dc2626",  # Κόκκινο (0-50%)
-            "#f87171",  # Ανοιχτό κόκκινο (0-25%)
-            "#fca5a5",  # Πολύ ανοιχτό κόκκινο (8-25%)
-            "#1e3a8a",  # Σκούρο μπλε (0-100%)
-            "#2563eb",  # Μπλε (0-50%)
-            "#60a5fa",  # Ανοιχτό μπλε (0-25%)
-            "#93c5fd",  # Πολύ ανοιχτό μπλε (8-25%)
-            "#e2e8f0",  # Γκρι-λευκό για το Benchmark
+            "#7f1d1d",  # Σκούρο κόκκινο
+            "#dc2626",  # Κόκκινο
+            "#f87171",  # Ανοιχτό κόκκινο
+            "#fca5a5",  # Πολύ ανοιχτό κόκκινο
+            "#1e3a8a",  # Σκούρο μπλε
+            "#2563eb",  # Μπλε
+            "#60a5fa",  # Ανοιχτό μπλε
+            "#93c5fd",  # Πολύ ανοιχτό μπλε
+            "#e2e8f0",  # Γκρι-λευκό Benchmark
         ]
 
-        # Εμφάνιση όλων των υπαρχόντων στηλών με σταθερή παλέτα
         active_pairs = [(d, r) for d, r in zip(color_domain, color_range) if d in curves_df.columns]
         active_domain = [p[0] for p in active_pairs]
         active_range = [p[1] for p in active_pairs]
@@ -506,7 +546,7 @@ if "eight_results" in st.session_state:
                 x=alt.X(f"{date_col}:T", title="Date"),
                 y=alt.Y(
                     "Value:Q",
-                    title="Portfolio Value (€/$)",
+                    title="Portfolio Value ($)",
                     scale=alt.Scale(domain=[y_min - pad, y_max + pad]),
                 ),
                 color=alt.Color(
@@ -528,7 +568,8 @@ if "eight_results" in st.session_state:
             .properties(height=440)
             .interactive()
         )
-        st.altair_chart(chart, use_container_width=True)
+        st.altair_chart(chart, width="stretch")
+
     with tab_report:
         with tempfile.TemporaryDirectory() as tmpdir:
             txt_path = os.path.join(tmpdir, "report.txt")
