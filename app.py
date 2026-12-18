@@ -226,6 +226,18 @@ st.markdown(
     div[data-baseweb="tab-highlight"] {
         background-color: #13c636 !important;
     }
+
+    .question-block {
+        margin-bottom: 14px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid rgba(53, 76, 130, 0.35);
+    }
+    .question-opt {
+        color: #cbd5e1;
+        font-size: 0.86rem;
+        line-height: 1.45;
+        margin: 2px 0 2px 10px;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -273,14 +285,10 @@ with st.sidebar:
             label_to_ticker[label] = ticker
             ticker_to_company[ticker] = company
 
-    default_selection = [
-        opt for opt in all_options
-        if any(opt.startswith(t + " ") for t in ["AAPL", "MSFT", "JNJ", "JPM", "PG", "XOM"])
-    ]
     selected_labels = st.multiselect(
         "Select 5 to 10 stocks:",
         options=all_options,
-        default=default_selection,
+        default=[],
     )
     selected_tickers = [label_to_ticker[lbl] for lbl in selected_labels]
 
@@ -303,10 +311,10 @@ with st.expander("Investor Risk Profile & Investment Horizon (MiFID II / ESMA As
             st.markdown(f"#### {section['title']}")
             st.caption(section["subtitle"])
             for offset, (q_text, _, opts) in enumerate(section["questions"]):
+                st.markdown('<div class="question-block">', unsafe_allow_html=True)
                 st.markdown(f"**{q_num}. {q_text.strip()}**")
-                with st.expander("Κλίμακα επιλογών (1–9)", expanded=False):
-                    for opt in opts:
-                        st.caption(f"• {opt}")
+                for opt in opts:
+                    st.markdown(f'<div class="question-opt">{opt}</div>', unsafe_allow_html=True)
 
                 if hasattr(st, "pills"):
                     selected_score = st.pills(
@@ -328,6 +336,7 @@ with st.expander("Investor Risk Profile & Investment Horizon (MiFID II / ESMA As
                         key=f"{section['id']}_{offset}",
                         label_visibility="collapsed",
                     )
+                st.markdown("</div>", unsafe_allow_html=True)
 
                 target_list = section["target_list"]
                 target_idx = section["start_index"] + offset
