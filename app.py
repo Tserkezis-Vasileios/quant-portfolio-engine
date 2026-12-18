@@ -369,7 +369,7 @@ if run_btn:
         st.stop()
 
     if not (8 <= len(selected_tickers) <= 12):
-        st.error(f"You have selected {len(selected_tickers)} stocks. Please select strictly between 5 and 10 stocks.")
+        st.error(f"You have selected {len(selected_tickers)} stocks. Please select strictly between 8 and 12 stocks.")
         st.stop()
 
     clean_cap_answers = [float(x) for x in cap_answers if x is not None]
