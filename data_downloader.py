@@ -316,13 +316,13 @@ class MarketDataLoader:
 
     def prompt_user_selection(
         self,
-        min_stocks: int = 5,
-        max_stocks: int = 10,
+        min_stocks: int = 8,
+        max_stocks: int = 12,
         bond_ticker: str = "DGS5",
         bond_name: str = "US 5-Year Treasury Note (Hold-to-Maturity)"
     ) -> List[str]:
         print("\n" + "=" * 72)
-        print("           CURATED MULTI-SECTOR STOCK UNIVERSE (24 BLUE-CHIPS)")
+        print("           CURATED MULTI-SECTOR STOCK UNIVERSE ")
         print("=" * 72)
 
         index_to_ticker: Dict[str, str] = {}
