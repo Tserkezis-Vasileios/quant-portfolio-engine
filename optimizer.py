@@ -649,6 +649,155 @@ class PortfolioOptimizer:
         print(f"[Saved] Efficient Frontier & CAL chart exported to:\n  {png_filename}")
         return png_filename
 
+    def save_efficient_frontier_pair_plot(
+        self,
+        min_var_result: FinalOptimizationResult,
+        max_sharpe_result: FinalOptimizationResult,
+        data: MarketDataBundle,
+        investor_name: str = "Investor",
+        png_filename: str = "efficient_frontier_pair.png",
+        num_samples: int = 2000,
+    ) -> str:
+        """
+        Plots a single feasible-set cloud for a given weight-bound band and overlays
+        BOTH Markowitz Min-Var and Max Sharpe equity baskets + their CALs.
+        """
+        n = len(data.tickers)
+        mu = data.mean_returns.values
+        sigma = data.cov_matrix.values
+        rf = data.risk_free_rate
+
+        eq_mv = min_var_result.equity_portfolio
+        eq_ms = max_sharpe_result.equity_portfolio
+        bound_label = eq_ms.bound_label
+        min_w = eq_ms.min_weight
+        max_w = eq_ms.max_weight
+
+        feasible_samples = self._generate_feasible_starts(
+            n=n,
+            min_w=min_w,
+            max_w=max_w,
+            n_random=num_samples,
+            seed=42,
+        )
+
+        sim_rets: List[float] = []
+        sim_vols: List[float] = []
+        sim_sharpes: List[float] = []
+        for w in feasible_samples:
+            r, v, s = self._portfolio_metrics(w, mu, sigma, rf)
+            sim_rets.append(r * 100.0)
+            sim_vols.append(v * 100.0)
+            sim_sharpes.append(s)
+
+        fig, ax = plt.subplots(figsize=(10.4, 6.2), dpi=180)
+
+        if sim_rets:
+            sc = ax.scatter(
+                sim_vols,
+                sim_rets,
+                c=sim_sharpes,
+                cmap="viridis",
+                alpha=0.42,
+                s=14,
+                label=f"Feasible Set ({bound_label})",
+            )
+            cbar = plt.colorbar(sc, ax=ax, pad=0.02)
+            cbar.set_label("Sharpe Ratio", fontsize=9.5)
+
+        # Individual stocks
+        stock_vols = data.volatilities.values * 100.0
+        stock_rets = data.mean_returns.values * 100.0
+        ax.scatter(stock_vols, stock_rets, color="#7f8c8d", s=44, zorder=4, label="Individual Stocks")
+
+        sorted_indices = np.argsort(stock_vols)
+        offsets = [(6, 5), (6, -10), (-6, 6), (6, 2)]
+        for rank, idx in enumerate(sorted_indices):
+            dx, dy = offsets[rank % len(offsets)]
+            ha_align = "right" if dx < 0 else "left"
+            ax.annotate(
+                data.tickers[idx],
+                (stock_vols[idx], stock_rets[idx]),
+                xytext=(dx, dy),
+                textcoords="offset points",
+                ha=ha_align,
+                fontsize=8.2,
+                fontweight="bold",
+                color="#2c3e50",
+            )
+
+        # Benchmark (SPY)
+        spy_vol_pct = data.market_stats["annual_volatility"] * 100.0
+        spy_ret_pct = data.market_stats["annual_return"] * 100.0
+        ax.scatter(
+            [spy_vol_pct], [spy_ret_pct],
+            color="#8e44ad", marker="D", s=80, zorder=5,
+            label=f"Benchmark ({data.market_ticker})",
+        )
+
+        # Risk-Free Asset (HTM)
+        rf_vol_pct = 0.0
+        rf_ret_pct = data.bond_stats["annual_return"] * 100.0
+        ax.scatter(
+            [rf_vol_pct], [rf_ret_pct],
+            color="#27ae60", marker="s", s=80, zorder=6,
+            label=f"Risk-Free HTM ({data.bond_ticker}: {rf_ret_pct:.2f}%)",
+        )
+
+        # Max Sharpe CAL & points
+        ms_vol_pct = eq_ms.volatility * 100.0
+        ms_ret_pct = eq_ms.expected_return * 100.0
+        mv_vol_pct = eq_mv.volatility * 100.0
+        mv_ret_pct = eq_mv.expected_return * 100.0
+
+        max_x = max(ms_vol_pct, mv_vol_pct, spy_vol_pct) * 1.12
+        cal_x = np.linspace(rf_vol_pct, max_x, 100)
+        slope_ms = (ms_ret_pct - rf_ret_pct) / max(ms_vol_pct - rf_vol_pct, 1e-6)
+        ax.plot(
+            cal_x, rf_ret_pct + slope_ms * cal_x,
+            color="#2563eb", linestyle="--", linewidth=1.6, zorder=4,
+            label=f"CAL Max Sharpe (Sharpe={eq_ms.sharpe_ratio:.2f})",
+        )
+
+        ax.scatter(
+            [ms_vol_pct], [ms_ret_pct],
+            color="#2563eb", marker="*", s=220, zorder=7,
+            label=f"Max Sharpe Eq. ({bound_label})",
+        )
+        ax.scatter(
+            [max_sharpe_result.total_volatility * 100.0],
+            [max_sharpe_result.total_expected_return * 100.0],
+            color="#1d4ed8", marker="P", s=140, zorder=7,
+            label=f"Max Sharpe Total (Sharpe={max_sharpe_result.total_sharpe_ratio:.2f})",
+        )
+
+        # Min-Var points
+        ax.scatter(
+            [mv_vol_pct], [mv_ret_pct],
+            color="#dc2626", marker="*", s=220, zorder=7,
+            label=f"Min-Var Eq. ({bound_label}, Sharpe={eq_mv.sharpe_ratio:.2f})",
+        )
+        ax.scatter(
+            [min_var_result.total_volatility * 100.0],
+            [min_var_result.total_expected_return * 100.0],
+            color="#b91c1c", marker="P", s=140, zorder=7,
+            label=f"Min-Var Total (Sharpe={min_var_result.total_sharpe_ratio:.2f})",
+        )
+
+        ax.set_xlabel("Annualized Volatility / Risk σ (%)", fontsize=10.2)
+        ax.set_ylabel("Expected Annual Return E(R) (%)", fontsize=10.2)
+        ax.set_title(
+            f"Efficient Frontier & CAL — Bounds {bound_label} (Min-Var vs. Max Sharpe)\nInvestor: {investor_name}",
+            fontsize=11.5, fontweight="bold", pad=11,
+        )
+        ax.grid(True, linestyle=":", alpha=0.6)
+        ax.legend(loc="upper left", fontsize=7.8, framealpha=0.92)
+
+        plt.tight_layout()
+        plt.savefig(png_filename, dpi=180)
+        plt.close(fig)
+        return png_filename
+
     def save_multi_report(
         self,
         results: Dict[str, FinalOptimizationResult],
