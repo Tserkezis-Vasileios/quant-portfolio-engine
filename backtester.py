@@ -1,11 +1,11 @@
 from dataclasses import dataclass
-from typing import Dict
+from typing import Any, Dict
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from data_downloader import MarketDataBundle, MarketDataLoader
-from optimizer import PortfolioOptimizer
+from optimizer import OPTIMIZATION_MODES, PORTFOLIO_BANDS, PortfolioOptimizer
 from profiler import InvestorProfileResult
 
 
@@ -135,6 +135,10 @@ class PortfolioBacktester:
         profile: InvestorProfileResult,
         capital: float,
         test_ratio: float = 0.20,
+        method: str = "max_sharpe",
+        bound_label: str = "0-100%",
+        min_w: float = 0.0,
+        max_w: float = 1.0,
     ) -> BacktestResult:
         n_total = len(data.returns)
         split_idx = int(n_total * (1.0 - test_ratio))
@@ -143,7 +147,14 @@ class PortfolioBacktester:
 
         # 1. Fit optimization strictly on training data
         train_bundle = self._build_train_bundle(data, split_idx)
-        train_opt = self.optimizer.run_optimization(train_bundle, profile)
+        train_opt = self.optimizer.run_optimization(
+            data=train_bundle,
+            profile=profile,
+            method=method,
+            bound_label=bound_label,
+            min_w=min_w,
+            max_w=max_w,
+        )
 
         # 2. Extract unseen test window
         test_eq_ret = data.returns.iloc[split_idx:]
@@ -215,6 +226,86 @@ class PortfolioBacktester:
             summary_table=summary_df,
             equity_curves=curves,
         )
+
+    def run_multi_portfolio_backtest(
+        self,
+        data: MarketDataBundle,
+        profile: InvestorProfileResult,
+        capital: float,
+        test_ratio: float = 0.20,
+    ) -> Dict[str, Any]:
+        """
+        Out-of-sample buy & hold backtest for all 8 portfolios:
+        4 Markowitz Min-Var + 4 Max Sharpe across bounds 0-100%, 0-50%, 0-25%, 8-25%.
+        """
+        n_total = len(data.returns)
+        split_idx = int(n_total * (1.0 - test_ratio))
+        if split_idx < 60 or (n_total - split_idx) < 20:
+            raise ValueError("Insufficient observations for reliable Train/Test split.")
+
+        train_bundle = self._build_train_bundle(data, split_idx)
+        test_eq_ret = data.returns.iloc[split_idx:]
+        test_mkt_ret = data.market_returns.iloc[split_idx:]
+        ppy = data.periods_per_year
+        n_test = len(test_eq_ret)
+
+        individual_stock_growth = (1.0 + test_eq_ret).cumprod()
+        locked_nominal_ytm = train_bundle.nominal_ytm
+        locked_eff_rf = train_bundle.risk_free_rate
+        rf_simple_growth = 1.0 + np.arange(1, n_test + 1, dtype=float) * (locked_nominal_ytm / ppy)
+
+        curves = pd.DataFrame(index=test_eq_ret.index)
+        rows = []
+
+        for method, method_label in OPTIMIZATION_MODES:
+            for bound_label, min_w, max_w in PORTFOLIO_BANDS:
+                train_opt = self.optimizer.run_optimization(
+                    data=train_bundle,
+                    profile=profile,
+                    method=method,
+                    bound_label=bound_label,
+                    min_w=min_w,
+                    max_w=max_w,
+                )
+                eq_weights = train_opt.equity_portfolio.weights.values
+                opt_eq_growth = pd.Series(
+                    individual_stock_growth.values @ eq_weights,
+                    index=test_eq_ret.index,
+                )
+                curve = pd.Series(
+                    capital * (profile.w_ra * opt_eq_growth.values + profile.w_rf * rf_simple_growth),
+                    index=test_eq_ret.index,
+                )
+                label = f"{method_label} ({bound_label})"
+                curves[label] = curve
+                daily = self._curve_to_daily_returns(curve, capital)
+                rows.append(
+                    self._compute_strategy_metrics(label, daily, curve, capital, locked_eff_rf, ppy)
+                )
+
+        mkt_curve = capital * (1.0 + test_mkt_ret).cumprod()
+        curves[f"Benchmark ({data.market_ticker})"] = mkt_curve
+        rows.append(
+            self._compute_strategy_metrics(
+                f"Benchmark ({data.market_ticker})",
+                test_mkt_ret,
+                mkt_curve,
+                capital,
+                locked_eff_rf,
+                ppy,
+            )
+        )
+
+        return {
+            "train_start": str(data.returns.index[0].date()),
+            "train_end": str(data.returns.index[split_idx - 1].date()),
+            "train_obs": split_idx,
+            "test_start": str(test_eq_ret.index[0].date()),
+            "test_end": str(test_eq_ret.index[-1].date()),
+            "test_obs": n_test,
+            "summary_table": pd.DataFrame(rows),
+            "equity_curves": curves,
+        }
 
     def save_backtest_plot(
         self,
