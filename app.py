@@ -414,6 +414,7 @@ if run_btn:
     st.session_state["profile_result"] = profile_result
     st.session_state["capital"] = capital
     st.session_state["investor_name"] = investor_name
+    st.session_state["ef_pair_cache"] = {}
 
 if "eight_results" in st.session_state:
     eight_results = st.session_state["eight_results"]
@@ -429,7 +430,7 @@ if "eight_results" in st.session_state:
 
     tab_detail, tab_matrix, tab_capm, tab_bt, tab_report = st.tabs([
         "💼 Portfolio Details",
-        "📊 Weight Matrix & EF",
+        "📊 Weight Matrix",
         "📐 Stats & CAPM",
         "⏳ Backtest (All 8)",
         "📄 Full Report (.txt)",
@@ -465,25 +466,35 @@ if "eight_results" in st.session_state:
             })
         st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
+        # Cached Efficient Frontier pair plot (4 clouds total instead of 8)
+        ef_cache = st.session_state.setdefault("ef_pair_cache", {})
+        bound_lbl = res.bound_label
+        if bound_lbl not in ef_cache:
+            mv_res = eight_results[f"min_var_{bound_lbl}"]
+            ms_res = eight_results[f"max_sharpe_{bound_lbl}"]
+            with tempfile.TemporaryDirectory() as tmpdir:
+                ef_png = os.path.join(tmpdir, f"ef_{bound_lbl}.png")
+                optimizer.save_efficient_frontier_pair_plot(
+                    min_var_result=mv_res,
+                    max_sharpe_result=ms_res,
+                    data=market_data,
+                    investor_name=investor_name,
+                    png_filename=ef_png,
+                )
+                with open(ef_png, "rb") as f:
+                    ef_cache[bound_lbl] = f.read()
+
+        st.image(
+            ef_cache[bound_lbl],
+            caption=f"Efficient Frontier & CAL — Bounds {bound_lbl} (Min-Var vs. Max Sharpe)",
+            width="stretch",
+        )
+
     with tab_matrix:
         with tempfile.TemporaryDirectory() as tmpdir:
             w_png = os.path.join(tmpdir, "weights_8.png")
-            ef_png = os.path.join(tmpdir, "ef_max_sharpe.png")
             optimizer.save_multi_portfolio_weights_plot(eight_results, market_data.tickers, investor_name, w_png)
-            primary_res = eight_results.get("max_sharpe_0-100%") or next(iter(eight_results.values()))
-
-            has_ef = hasattr(optimizer, "save_efficient_frontier_plot")
-            if has_ef:
-                optimizer.save_efficient_frontier_plot(primary_res, market_data, investor_name, ef_png)
-
-            c1, c2 = st.columns(2)
-            with c1:
-                st.image(w_png, caption="8-Portfolio Weight Matrix (%)", width="stretch")
-            with c2:
-                if has_ef:
-                    st.image(ef_png, caption="Efficient Frontier & CAL (Max Sharpe 0-100%)", width="stretch")
-                else:
-                    st.info("Η μέθοδος save_efficient_frontier_plot δεν βρέθηκε στον PortfolioOptimizer.")
+            st.image(w_png, caption="8-Portfolio Weight Matrix (%)", width="stretch")
 
     with tab_capm:
         col_left, col_right = st.columns([1.1, 1.0])
