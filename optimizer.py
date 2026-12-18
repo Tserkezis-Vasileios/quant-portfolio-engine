@@ -61,6 +61,13 @@ class FinalOptimizationResult:
 
 
 class PortfolioOptimizer:
+    """
+    Stages 3 & 4: Personalized Markowitz Mean-Variance Optimization (Min-Var & Max Sharpe)
+    across fixed equity weight bounds (0-100%, 0-50%, 0-25%, 8-25%), CAPM Beta/Alpha
+    attribution, and Hold-to-Maturity US Treasury Capital Allocation Line (CAL) integration
+    without coupon reinvestment.
+    """
+
     PROFILE_MULTIPLIERS: Dict[str, float] = {
         "Highly Conservative (Highly Risk-Averse)": 1.30,
         "Conservative (Risk-Averse)": 1.50,
@@ -109,6 +116,7 @@ class PortfolioOptimizer:
         n_random: int = 20,
         seed: int = 42,
     ) -> List[np.ndarray]:
+        """Generates equal-weight plus random feasible initial weight vectors within [min_w, max_w]."""
         starts: List[np.ndarray] = [np.clip(np.full(n, 1.0 / n), min_w, max_w)]
         starts[0] /= np.sum(starts[0])
         rng = np.random.default_rng(seed)
@@ -136,6 +144,7 @@ class PortfolioOptimizer:
         min_w: float,
         max_w: float,
     ) -> np.ndarray:
+        """Global Minimum Variance (Markowitz risk minimization) solver."""
         n = sigma.shape[0]
 
         def port_variance(w: np.ndarray) -> float:
@@ -166,7 +175,14 @@ class PortfolioOptimizer:
                     best_w = candidate_w
 
         if best_w is None:
-            best_w = initial_guesses[0]
+            for init_w in initial_guesses:
+                cand_var = port_variance(init_w)
+                if cand_var < best_var:
+                    best_var = cand_var
+                    best_w = init_w.copy()
+
+        if best_w is None:
+            raise RuntimeError("Global Minimum Variance optimization failed across all initializations.")
 
         return best_w
 
@@ -210,6 +226,13 @@ class PortfolioOptimizer:
                 if cand_sharpe > best_sharpe:
                     best_sharpe = cand_sharpe
                     best_w = candidate_w
+
+        if best_w is None:
+            for init_w in initial_guesses:
+                _, _, cand_sharpe = self._portfolio_metrics(init_w, mu, sigma, rf)
+                if cand_sharpe > best_sharpe:
+                    best_sharpe = cand_sharpe
+                    best_w = init_w.copy()
 
         if best_w is None or best_sharpe <= 0.0:
             return self._solve_min_variance_weights(sigma, min_w, max_w)
@@ -341,7 +364,7 @@ class PortfolioOptimizer:
         data: MarketDataBundle,
         profile: InvestorProfileResult,
     ) -> Dict[str, FinalOptimizationResult]:
-        """Δημιουργεί τα 8 χαρτοφυλάκια: 4 Min-Var + 4 Max Sharpe για τα όρια 0-100%, 0-50%, 0-25%, 8-25%."""
+        """Builds 8 portfolios: 4 Markowitz Min-Var + 4 Max Sharpe across 0-100%, 0-50%, 0-25%, 8-25%."""
         results: Dict[str, FinalOptimizationResult] = {}
         for method, _ in OPTIMIZATION_MODES:
             for bound_label, min_w, max_w in PORTFOLIO_BANDS:
@@ -376,6 +399,56 @@ class PortfolioOptimizer:
             })
         return pd.DataFrame(rows)
 
+    def save_correlation_heatmap(
+        self,
+        data: MarketDataBundle,
+        investor_name: str = "Investor",
+        png_filename: str = "correlation_heatmap.png",
+    ) -> str:
+        combined_returns = data.returns.copy()
+
+        market_ret_series = getattr(data, "market_returns", None)
+        if market_ret_series is not None:
+            combined_returns[data.market_ticker] = market_ret_series
+
+        corr_matrix = combined_returns.corr()
+        labels = list(corr_matrix.columns)
+        n = len(labels)
+
+        fig, ax = plt.subplots(figsize=(max(8.5, n * 0.9), max(7.0, n * 0.78)), dpi=300)
+        im = ax.imshow(corr_matrix.values, cmap="RdYlBu_r", vmin=-1.0, vmax=1.0)
+
+        cbar = plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+        cbar.set_label("Correlation Coefficient (ρ)", fontsize=10)
+
+        ax.set_xticks(np.arange(n))
+        ax.set_yticks(np.arange(n))
+        ax.set_xticklabels(labels, rotation=45, ha="right", fontsize=9.5, fontweight="bold")
+        ax.set_yticklabels(labels, fontsize=9.5, fontweight="bold")
+
+        for i in range(n):
+            for j in range(n):
+                val = corr_matrix.values[i, j]
+                text_color = "white" if abs(val) > 0.65 else "black"
+                ax.text(
+                    j, i, f"{val:.2f}",
+                    ha="center", va="center",
+                    color=text_color, fontsize=8.8, fontweight="normal",
+                )
+
+        ax.set_title(
+            f"Risky Asset Return Correlation Matrix (Diversification Map)\nInvestor: {investor_name}",
+            fontsize=12,
+            fontweight="bold",
+            pad=14,
+        )
+        plt.tight_layout()
+        plt.savefig(png_filename, dpi=300)
+        plt.close(fig)
+
+        print(f"[Saved] Correlation heatmap exported to:\n  {png_filename}")
+        return png_filename
+
     def save_multi_portfolio_weights_plot(
         self,
         results: Dict[str, FinalOptimizationResult],
@@ -389,25 +462,191 @@ class PortfolioOptimizer:
         )
 
         fig, ax = plt.subplots(figsize=(13.5, 6.2), dpi=300)
-        im = ax.imshow(weight_matrix.values, cmap="YlGnBu", aspect="auto", vmin=0, vmax=max(50.0, float(weight_matrix.values.max())))
+        vmax = max(50.0, float(weight_matrix.values.max()))
+        im = ax.imshow(weight_matrix.values, cmap="YlGnBu", aspect="auto", vmin=0, vmax=vmax)
 
         cbar = plt.colorbar(im, ax=ax, fraction=0.035, pad=0.03)
         cbar.set_label("Equity Weight (%)", fontsize=10)
 
         ax.set_xticks(np.arange(len(keys)))
-        ax.set_xticklabels([f"{r.method_label}\n({r.bound_label})" for r in results.values()], rotation=25, ha="right", fontsize=8.5, fontweight="bold")
+        ax.set_xticklabels(
+            [f"{r.method_label}\n({r.bound_label})" for r in results.values()],
+            rotation=25,
+            ha="right",
+            fontsize=8.5,
+            fontweight="bold",
+        )
         ax.set_yticks(np.arange(len(tickers)))
         ax.set_yticklabels(tickers, fontsize=9.5, fontweight="bold")
 
         for i in range(len(tickers)):
-            for j, k in enumerate(keys):
+            for j, _ in enumerate(keys):
                 val = weight_matrix.iloc[i, j]
-                ax.text(j, i, f"{val:.1f}%", ha="center", va="center", fontsize=8, color="black" if val < 35 else "white")
+                ax.text(
+                    j, i, f"{val:.1f}%",
+                    ha="center", va="center",
+                    fontsize=8,
+                    color="black" if val < 35 else "white",
+                )
 
         ax.set_title(f"8 Equity Portfolios Weight Matrix — {investor_name}", fontsize=12, fontweight="bold", pad=12)
         plt.tight_layout()
         plt.savefig(png_filename, dpi=300)
         plt.close(fig)
+        return png_filename
+
+    def save_efficient_frontier_plot(
+        self,
+        result: FinalOptimizationResult,
+        data: MarketDataBundle,
+        investor_name: str = "Investor",
+        png_filename: str = "efficient_frontier.png",
+        num_samples: int = 4000,
+    ) -> str:
+        eq_port = result.equity_portfolio
+        n = len(data.tickers)
+        mu = data.mean_returns.values
+        sigma = data.cov_matrix.values
+        rf = data.risk_free_rate
+
+        min_w = eq_port.min_weight
+        max_w = eq_port.max_weight
+
+        feasible_samples = self._generate_feasible_starts(
+            n=n,
+            min_w=min_w,
+            max_w=max_w,
+            n_random=num_samples,
+            seed=42,
+        )
+
+        sim_rets: List[float] = []
+        sim_vols: List[float] = []
+        sim_sharpes: List[float] = []
+
+        for w in feasible_samples:
+            r, v, s = self._portfolio_metrics(w, mu, sigma, rf)
+            sim_rets.append(r * 100.0)
+            sim_vols.append(v * 100.0)
+            sim_sharpes.append(s)
+
+        fig, ax = plt.subplots(figsize=(10.8, 6.6), dpi=300)
+
+        if sim_rets:
+            sc = ax.scatter(
+                sim_vols,
+                sim_rets,
+                c=sim_sharpes,
+                cmap="viridis",
+                alpha=0.45,
+                s=14,
+                label="Feasible Equity Portfolios",
+            )
+            cbar = plt.colorbar(sc, ax=ax, pad=0.02)
+            cbar.set_label("Sharpe Ratio", fontsize=9.5)
+
+        stock_vols = data.volatilities.values * 100.0
+        stock_rets = data.mean_returns.values * 100.0
+        ax.scatter(
+            stock_vols,
+            stock_rets,
+            color="#7f8c8d",
+            s=48,
+            zorder=4,
+            label="Individual Stocks",
+        )
+
+        sorted_indices = np.argsort(stock_vols)
+        offsets = [(6, 5), (6, -10), (-6, 6), (6, 2)]
+        for rank, idx in enumerate(sorted_indices):
+            dx, dy = offsets[rank % len(offsets)]
+            ha_align = "right" if dx < 0 else "left"
+            ax.annotate(
+                data.tickers[idx],
+                (stock_vols[idx], stock_rets[idx]),
+                xytext=(dx, dy),
+                textcoords="offset points",
+                ha=ha_align,
+                fontsize=8.5,
+                fontweight="bold",
+                color="#2c3e50",
+            )
+
+        spy_vol_pct = data.market_stats["annual_volatility"] * 100.0
+        spy_ret_pct = data.market_stats["annual_return"] * 100.0
+        ax.scatter(
+            [spy_vol_pct],
+            [spy_ret_pct],
+            color="#8e44ad",
+            marker="D",
+            s=85,
+            zorder=5,
+            label=f"Benchmark ({data.market_ticker})",
+        )
+
+        rf_vol_pct = 0.0
+        rf_ret_pct = data.bond_stats["annual_return"] * 100.0
+        eq_vol_pct = eq_port.volatility * 100.0
+        eq_ret_pct = eq_port.expected_return * 100.0
+
+        max_x = max(eq_vol_pct * 1.15, spy_vol_pct * 1.05)
+        cal_x = np.linspace(rf_vol_pct, max_x, 100)
+        slope = (eq_ret_pct - rf_ret_pct) / max(eq_vol_pct - rf_vol_pct, 1e-6)
+        cal_y = rf_ret_pct + slope * (cal_x - rf_vol_pct)
+        ax.plot(
+            cal_x,
+            cal_y,
+            color="#e67e22",
+            linestyle="--",
+            linewidth=1.7,
+            zorder=4,
+            label=f"Capital Allocation Line (CAL Slope = Sharpe {eq_port.sharpe_ratio:.2f})",
+        )
+
+        ax.scatter(
+            [rf_vol_pct],
+            [rf_ret_pct],
+            color="#27ae60",
+            marker="s",
+            s=85,
+            zorder=6,
+            label=f"Risk-Free HTM ({data.bond_ticker}: Eff. {rf_ret_pct:.2f}%, σ=0%)",
+        )
+        ax.scatter(
+            [eq_vol_pct],
+            [eq_ret_pct],
+            color="#e74c3c",
+            marker="*",
+            s=220,
+            zorder=7,
+            label=f"Equity Basket ({eq_port.method_label}, Sharpe={eq_port.sharpe_ratio:.2f})",
+        )
+        ax.scatter(
+            [result.total_volatility * 100.0],
+            [result.total_expected_return * 100.0],
+            color="#2980b9",
+            marker="P",
+            s=165,
+            zorder=7,
+            label=f"Final Combined Portfolio (CAL Sharpe={result.total_sharpe_ratio:.2f})",
+        )
+
+        ax.set_xlabel("Annualized Volatility / Risk σ (%)", fontsize=10.5)
+        ax.set_ylabel("Expected Annual Return E(R) (%)", fontsize=10.5)
+        ax.set_title(
+            f"Markowitz Feasible Set & Capital Allocation Line (CAL)\nInvestor: {investor_name}",
+            fontsize=12,
+            fontweight="bold",
+            pad=12,
+        )
+        ax.grid(True, linestyle=":", alpha=0.6)
+        ax.legend(loc="upper left", fontsize=8.2, framealpha=0.92)
+
+        plt.tight_layout()
+        plt.savefig(png_filename, dpi=300)
+        plt.close(fig)
+
+        print(f"[Saved] Efficient Frontier & CAL chart exported to:\n  {png_filename}")
         return png_filename
 
     def save_multi_report(
@@ -426,18 +665,29 @@ class PortfolioOptimizer:
         lines.append("        8-PORTFOLIO OPTIMIZATION REPORT (4 MIN-VAR & 4 MAX-SHARPE)")
         lines.append(f"        Investor: {investor_name} | Capital: {capital:,.2f} | Generated: {timestamp}")
         lines.append("=" * 96)
-        lines.append(f"Profile: {profile.profile_category} | Split: {profile.w_rf:.0%} {data.bond_ticker} / {profile.w_ra:.0%} Equities")
+        lines.append(
+            f"Profile: {profile.profile_category} | "
+            f"Split: {profile.w_rf:.0%} {data.bond_ticker} / {profile.w_ra:.0%} Equities"
+        )
         lines.append("\n" + self.build_comparison_table(results).to_string(index=False))
 
         for _, res in results.items():
             eq = res.equity_portfolio
             lines.append("\n" + "-" * 96)
-            lines.append(f"[{res.method_label} | Bounds: {res.bound_label}] Eq. Ret={eq.expected_return:.2%}, Vol={eq.volatility:.2%}, Sharpe={eq.sharpe_ratio:.3f}")
+            lines.append(
+                f"[{res.method_label} | Bounds: {res.bound_label}] "
+                f"Eq. Ret={eq.expected_return:.2%}, Vol={eq.volatility:.2%}, Sharpe={eq.sharpe_ratio:.3f}"
+            )
             rows = []
             for t in data.tickers:
                 w_eq = float(eq.weights[t])
                 w_tot = float(res.total_weights[t])
-                rows.append({"Ticker": t, "Eq. Weight": f"{w_eq:.2%}", "Total Weight": f"{w_tot:.2%}", "Amount": f"{w_tot * capital:,.2f}"})
+                rows.append({
+                    "Ticker": t,
+                    "Eq. Weight": f"{w_eq:.2%}",
+                    "Total Weight": f"{w_tot:.2%}",
+                    "Amount": f"{w_tot * capital:,.2f}",
+                })
             rows.append({
                 "Ticker": data.bond_ticker,
                 "Eq. Weight": "-",
