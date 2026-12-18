@@ -458,52 +458,77 @@ if "eight_results" in st.session_state:
         st.dataframe(multi_backtest["summary_table"], use_container_width=True, hide_index=True)
 
         curves_df = multi_backtest["equity_curves"].copy()
-        view_mode = st.radio(
-            "Προβολή καμπυλών:",
-            ["Όλα μαζί (Zoomed)", "Min-Var (4)", "Max Sharpe (4)", "Απόδοση (%)"],
-            horizontal=True,
+        date_col = curves_df.index.name or "Date"
+        df_long = (
+            curves_df.reset_index()
+            .rename(columns={curves_df.reset_index().columns[0]: date_col})
+            .melt(id_vars=date_col, var_name="Strategy", value_name="Value")
         )
 
-        if view_mode == "Min-Var (4)":
-            cols = [c for c in curves_df.columns if "Min-Var" in c or "Benchmark" in c]
-            plot_df = curves_df[cols]
-        elif view_mode == "Max Sharpe (4)":
-            cols = [c for c in curves_df.columns if "Max Sharpe" in c or "Benchmark" in c]
-            plot_df = curves_df[cols]
-        elif view_mode == "Απόδοση (%)":
-            plot_df = (curves_df / capital - 1.0) * 100.0
-        else:
-            plot_df = curves_df
-
-        date_col = plot_df.index.name or "Date"
-        df_long = plot_df.reset_index().rename(columns={plot_df.reset_index().columns[0]: date_col}).melt(
-            id_vars=date_col,
-            var_name="Strategy",
-            value_name="Value",
-        )
-
+        # Αυτόματο zoom στον άξονα Y ώστε να φαίνονται καθαρά οι διαφορές
         y_min = float(df_long["Value"].min())
         y_max = float(df_long["Value"].max())
-        pad = max((y_max - y_min) * 0.12, 1.0 if view_mode == "Απόδοση (%)" else 100.0)
+        pad = max((y_max - y_min) * 0.12, 100.0)
+
+        # 4 αποχρώσεις κόκκινου (Markowitz Min-Var) + 4 αποχρώσεις μπλε (Max Sharpe) + Benchmark
+        color_domain = [
+            "Markowitz Min-Var (0-100%)",
+            "Markowitz Min-Var (0-50%)",
+            "Markowitz Min-Var (0-25%)",
+            "Markowitz Min-Var (8-25%)",
+            "Max Sharpe (0-100%)",
+            "Max Sharpe (0-50%)",
+            "Max Sharpe (0-25%)",
+            "Max Sharpe (8-25%)",
+            f"Benchmark ({market_data.market_ticker})",
+        ]
+        color_range = [
+            "#7f1d1d",  # Σκούρο κόκκινο (0-100%)
+            "#dc2626",  # Κόκκινο (0-50%)
+            "#f87171",  # Ανοιχτό κόκκινο (0-25%)
+            "#fca5a5",  # Πολύ ανοιχτό κόκκινο (8-25%)
+            "#1e3a8a",  # Σκούρο μπλε (0-100%)
+            "#2563eb",  # Μπλε (0-50%)
+            "#60a5fa",  # Ανοιχτό μπλε (0-25%)
+            "#93c5fd",  # Πολύ ανοιχτό μπλε (8-25%)
+            "#e2e8f0",  # Γκρι-λευκό για το Benchmark
+        ]
+
+        # Εμφάνιση όλων των υπαρχόντων στηλών με σταθερή παλέτα
+        active_pairs = [(d, r) for d, r in zip(color_domain, color_range) if d in curves_df.columns]
+        active_domain = [p[0] for p in active_pairs]
+        active_range = [p[1] for p in active_pairs]
 
         chart = (
             alt.Chart(df_long)
-            .mark_line(strokeWidth=2)
+            .mark_line(strokeWidth=2.1)
             .encode(
                 x=alt.X(f"{date_col}:T", title="Date"),
                 y=alt.Y(
                     "Value:Q",
-                    title="Return (%)" if view_mode == "Απόδοση (%)" else "Portfolio Value (€/$)",
+                    title="Portfolio Value (€/$)",
                     scale=alt.Scale(domain=[y_min - pad, y_max + pad]),
                 ),
-                color=alt.Color("Strategy:N", legend=alt.Legend(orient="bottom", columns=2)),
-                tooltip=[f"{date_col}:T", "Strategy:N", alt.Tooltip("Value:Q", format=".2f")],
+                color=alt.Color(
+                    "Strategy:N",
+                    scale=alt.Scale(domain=active_domain, range=active_range),
+                    legend=alt.Legend(orient="bottom", columns=3, title="Χαρτοφυλάκια"),
+                ),
+                strokeDash=alt.condition(
+                    alt.datum.Strategy == f"Benchmark ({market_data.market_ticker})",
+                    alt.value([6, 4]),
+                    alt.value([1, 0]),
+                ),
+                tooltip=[
+                    f"{date_col}:T",
+                    "Strategy:N",
+                    alt.Tooltip("Value:Q", format=",.2f"),
+                ],
             )
-            .properties(height=420)
+            .properties(height=440)
             .interactive()
         )
         st.altair_chart(chart, use_container_width=True)
-
     with tab_report:
         with tempfile.TemporaryDirectory() as tmpdir:
             txt_path = os.path.join(tmpdir, "report.txt")
