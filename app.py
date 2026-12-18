@@ -1,6 +1,7 @@
 import os
 import tempfile
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -418,13 +419,19 @@ if "eight_results" in st.session_state:
             ef_png = os.path.join(tmpdir, "ef_max_sharpe.png")
             optimizer.save_multi_portfolio_weights_plot(eight_results, market_data.tickers, investor_name, w_png)
             primary_res = eight_results.get("max_sharpe_0-100%") or next(iter(eight_results.values()))
-            optimizer.save_efficient_frontier_plot(primary_res, market_data, investor_name, ef_png)
+
+            has_ef = hasattr(optimizer, "save_efficient_frontier_plot")
+            if has_ef:
+                optimizer.save_efficient_frontier_plot(primary_res, market_data, investor_name, ef_png)
 
             c1, c2 = st.columns(2)
             with c1:
                 st.image(w_png, caption="8-Portfolio Weight Matrix (%)", use_container_width=True)
             with c2:
-                st.image(ef_png, caption="Efficient Frontier & CAL (Max Sharpe 0-100%)", use_container_width=True)
+                if has_ef:
+                    st.image(ef_png, caption="Efficient Frontier & CAL (Max Sharpe 0-100%)", use_container_width=True)
+                else:
+                    st.info("Η μέθοδος save_efficient_frontier_plot δεν βρέθηκε στον PortfolioOptimizer.")
 
     with tab_capm:
         col_left, col_right = st.columns([1.1, 1.0])
@@ -449,7 +456,53 @@ if "eight_results" in st.session_state:
             f"**Test:** `{multi_backtest['test_start']}` → `{multi_backtest['test_end']}` ({multi_backtest['test_obs']} obs)"
         )
         st.dataframe(multi_backtest["summary_table"], use_container_width=True, hide_index=True)
-        st.line_chart(multi_backtest["equity_curves"])
+
+        curves_df = multi_backtest["equity_curves"].copy()
+        view_mode = st.radio(
+            "Προβολή καμπυλών:",
+            ["Όλα μαζί (Zoomed)", "Min-Var (4)", "Max Sharpe (4)", "Απόδοση (%)"],
+            horizontal=True,
+        )
+
+        if view_mode == "Min-Var (4)":
+            cols = [c for c in curves_df.columns if "Min-Var" in c or "Benchmark" in c]
+            plot_df = curves_df[cols]
+        elif view_mode == "Max Sharpe (4)":
+            cols = [c for c in curves_df.columns if "Max Sharpe" in c or "Benchmark" in c]
+            plot_df = curves_df[cols]
+        elif view_mode == "Απόδοση (%)":
+            plot_df = (curves_df / capital - 1.0) * 100.0
+        else:
+            plot_df = curves_df
+
+        date_col = plot_df.index.name or "Date"
+        df_long = plot_df.reset_index().rename(columns={plot_df.reset_index().columns[0]: date_col}).melt(
+            id_vars=date_col,
+            var_name="Strategy",
+            value_name="Value",
+        )
+
+        y_min = float(df_long["Value"].min())
+        y_max = float(df_long["Value"].max())
+        pad = max((y_max - y_min) * 0.12, 1.0 if view_mode == "Απόδοση (%)" else 100.0)
+
+        chart = (
+            alt.Chart(df_long)
+            .mark_line(strokeWidth=2)
+            .encode(
+                x=alt.X(f"{date_col}:T", title="Date"),
+                y=alt.Y(
+                    "Value:Q",
+                    title="Return (%)" if view_mode == "Απόδοση (%)" else "Portfolio Value (€/$)",
+                    scale=alt.Scale(domain=[y_min - pad, y_max + pad]),
+                ),
+                color=alt.Color("Strategy:N", legend=alt.Legend(orient="bottom", columns=2)),
+                tooltip=[f"{date_col}:T", "Strategy:N", alt.Tooltip("Value:Q", format=".2f")],
+            )
+            .properties(height=420)
+            .interactive()
+        )
+        st.altair_chart(chart, use_container_width=True)
 
     with tab_report:
         with tempfile.TemporaryDirectory() as tmpdir:
