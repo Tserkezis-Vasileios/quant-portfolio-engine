@@ -274,7 +274,7 @@ with st.sidebar:
     capital = st.number_input("Available Capital ($)", min_value=100.0, value=10000.0, step=500.0)
 
     st.divider()
-    st.markdown("### 📊 Stock Watchlist (5–10)")
+    st.markdown("### 📊 Stock Watchlist ")
     all_options = []
     label_to_ticker = {}
     ticker_to_company = {}
@@ -286,7 +286,7 @@ with st.sidebar:
             ticker_to_company[ticker] = company
 
     selected_labels = st.multiselect(
-        "Select 5 to 10 stocks:",
+        "Select 8 to 12 stocks:",
         options=all_options,
         default=[],
     )
@@ -368,7 +368,7 @@ if run_btn:
         )
         st.stop()
 
-    if not (5 <= len(selected_tickers) <= 10):
+    if not (8 <= len(selected_tickers) <= 12):
         st.error(f"You have selected {len(selected_tickers)} stocks. Please select strictly between 5 and 10 stocks.")
         st.stop()
 
