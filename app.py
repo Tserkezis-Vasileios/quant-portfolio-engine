@@ -1,6 +1,6 @@
-import io
 import os
 import tempfile
+
 import pandas as pd
 import streamlit as st
 
@@ -82,7 +82,6 @@ st.markdown(
         color: #f0f4f8;
     }
 
-    /* Top Brand Banner */
     .fintech-topbar {
         background: #16213e;
         border: 1px solid #24345c;
@@ -129,7 +128,6 @@ st.markdown(
         border: 1px solid rgba(44, 230, 80, 0.35);
     }
 
-    /* Dark Blue Inputs */
     div[data-testid="stTextInput"] div[data-baseweb="input"],
     div[data-testid="stTextInput"] div[data-baseweb="base-input"],
     div[data-testid="stNumberInput"] div[data-baseweb="input"],
@@ -151,11 +149,7 @@ st.markdown(
         color: #ffffff !important;
         border-left: 1px solid #354c82 !important;
     }
-    div[data-testid="stNumberInput"] button:hover {
-        background-color: #324a82 !important;
-    }
 
-    /* Selectboxes & Multiselect Container */
     div[data-testid="stSelectbox"] div[data-baseweb="select"] > div,
     div[data-testid="stMultiSelect"] div[data-baseweb="select"] > div,
     div[data-testid="stMultiSelect"] > div > div {
@@ -170,32 +164,10 @@ st.markdown(
         color: #ffffff !important;
         -webkit-text-fill-color: #ffffff !important;
     }
-    div[data-testid="stSelectbox"] svg,
-    div[data-testid="stMultiSelect"] svg {
-        fill: #cbd5e1 !important;
-        color: #cbd5e1 !important;
-    }
 
-    ul[data-baseweb="menu"] {
-        background-color: #1a2747 !important;
-        border: 1px solid #354c82 !important;
-    }
-    ul[data-baseweb="menu"] li {
-        color: #f0f4f8 !important;
-    }
-    ul[data-baseweb="menu"] li:hover {
-        background-color: #273a69 !important;
-    }
-
-    /* =================================================================
-       GREEN STOCK TAGS IN WATCHLIST
-       ================================================================= */
     span[data-baseweb="tag"],
-    [data-baseweb="tag"],
-    [data-testid="stSidebar"] [data-baseweb="tag"],
-    [data-testid="stMultiSelect"] [data-baseweb="tag"] {
+    [data-baseweb="tag"] {
         background-color: #128a2e !important;
-        background: #128a2e !important;
         border: 1px solid #2ce650 !important;
         border-radius: 6px !important;
         color: #ffffff !important;
@@ -203,23 +175,16 @@ st.markdown(
     [data-baseweb="tag"] span,
     [data-baseweb="tag"] div,
     [data-baseweb="tag"] p {
-        background-color: transparent !important;
         color: #ffffff !important;
         -webkit-text-fill-color: #ffffff !important;
         font-weight: 600 !important;
     }
-    [data-baseweb="tag"] svg {
-        fill: #ffffff !important;
-        color: #ffffff !important;
-    }
 
-    /* Expander & Containers */
     div[data-testid="stExpander"] {
         background-color: #16213e !important;
         border: 1px solid #24345c !important;
         border-radius: 12px !important;
         overflow: hidden;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
     }
     div[data-testid="stExpander"] details summary {
         background-color: #1c2a4d !important;
@@ -227,133 +192,38 @@ st.markdown(
         border-bottom: 1px solid #24345c !important;
         padding: 12px 16px !important;
     }
-    div[data-testid="stExpander"] details summary p,
-    div[data-testid="stExpander"] details summary span {
-        color: #ffffff !important;
-        font-weight: 700 !important;
-    }
-    div[data-testid="stExpander"] details summary svg {
-        fill: #2ce650 !important;
-    }
 
-    /* Primary CTA Button */
-    div.stButton > button[kind="primary"] {
-        background: linear-gradient(180deg, #16cf3b 0%, #11b330 100%) !important;
-        color: #ffffff !important;
-        border: none !important;
-        border-radius: 24px !important;
-        font-weight: 700 !important;
-        font-size: 0.98rem !important;
-        padding: 0.65rem 1.5rem !important;
-        box-shadow: 0 4px 14px rgba(19, 198, 54, 0.35) !important;
-        transition: all 0.2s ease;
-    }
-    div.stButton > button[kind="primary"]:hover {
-        background: linear-gradient(180deg, #14bd35 0%, #0e9c29 100%) !important;
-        box-shadow: 0 6px 18px rgba(19, 198, 54, 0.5) !important;
-        transform: translateY(-1px);
-    }
-
-    /* Download Report Button */
+    div.stButton > button[kind="primary"],
     div[data-testid="stDownloadButton"] > button {
         background: linear-gradient(180deg, #16cf3b 0%, #11b330 100%) !important;
         color: #ffffff !important;
-        border: 1px solid #2ce650 !important;
-        border-radius: 10px !important;
-        font-weight: 700 !important;
-        font-size: 0.98rem !important;
-        padding: 0.65rem 1.5rem !important;
-        box-shadow: 0 4px 12px rgba(19, 198, 54, 0.3) !important;
-        transition: all 0.2s ease;
-    }
-    div[data-testid="stDownloadButton"] > button:hover {
-        background: linear-gradient(180deg, #14bd35 0%, #0e9c29 100%) !important;
-        box-shadow: 0 6px 16px rgba(19, 198, 54, 0.45) !important;
-        transform: translateY(-1px);
-    }
-    div[data-testid="stDownloadButton"] > button p,
-    div[data-testid="stDownloadButton"] > button span {
-        color: #ffffff !important;
-        -webkit-text-fill-color: #ffffff !important;
+        border: none !important;
+        border-radius: 12px !important;
         font-weight: 700 !important;
     }
 
-    /* Metric Cards */
     div[data-testid="stMetric"] {
         background-color: #16213e;
         border: 1px solid #24345c;
         border-radius: 10px;
         padding: 14px 18px;
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
     }
     div[data-testid="stMetric"] label {
         color: #94a3b8 !important;
         font-size: 0.78rem !important;
         font-weight: 600 !important;
-        text-transform: uppercase;
-        letter-spacing: 0.4px;
     }
     div[data-testid="stMetric"] div[data-testid="stMetricValue"] {
         color: #ffffff !important;
         font-weight: 800 !important;
-        font-size: 1.45rem !important;
     }
 
-    /* Navigation Tabs */
-    button[data-baseweb="tab"] {
-        font-weight: 600 !important;
-        color: #94a3b8 !important;
-        font-size: 0.92rem !important;
-        padding-bottom: 10px !important;
-    }
     button[data-baseweb="tab"][aria-selected="true"] {
         color: #2ce650 !important;
         border-bottom-color: #13c636 !important;
     }
     div[data-baseweb="tab-highlight"] {
         background-color: #13c636 !important;
-    }
-
-    /* Dataframes */
-    div[data-testid="stDataFrame"] {
-        background-color: #16213e;
-        border-radius: 10px;
-        border: 1px solid #24345c;
-        overflow: hidden;
-    }
-
-    /* Bottom Portfolio Footer Bar */
-    .fintech-bottom-bar {
-        background: #16213e;
-        border: 1px solid #24345c;
-        border-top: 3px solid #13c636;
-        border-radius: 10px;
-        padding: 14px 24px;
-        margin-top: 24px;
-        display: flex;
-        justify-content: space-around;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 16px;
-        box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.25);
-    }
-    .fintech-footer-item {
-        text-align: center;
-    }
-    .fintech-footer-val {
-        font-size: 1.15rem;
-        font-weight: 800;
-        color: #ffffff;
-    }
-    .fintech-footer-val.green {
-        color: #2ce650;
-    }
-    .fintech-footer-lbl {
-        font-size: 0.72rem;
-        font-weight: 600;
-        color: #94a3b8;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
     }
     </style>
     """,
@@ -369,8 +239,8 @@ st.markdown(
         <div class="fintech-brand">
             <div class="fintech-logo-pill">SmartPortfolio</div>
             <div>
-                <p class="fintech-title-text">Markowitz & CAPM Portfolio Builder</p>
-                <p class="fintech-subtitle-text">Investor Profiling • Mean-Variance Optimization • Hold-to-Maturity Treasury CAL • Out-of-Sample Backtest</p>
+                <p class="fintech-title-text">8-Portfolio Markowitz & Sharpe Builder</p>
+                <p class="fintech-subtitle-text">4 Min-Var & 4 Max-Sharpe • Bounds: 0-100%, 0-50%, 0-25%, 8-25% • Out-of-Sample Backtest</p>
             </div>
         </div>
         <div class="fintech-status-badge">● Live Market Engine (FRED & Yahoo)</div>
@@ -445,14 +315,14 @@ with st.expander("Investor Risk Profile & Investment Horizon (MiFID II / ESMA As
 # =====================================================================
 # PRIMARY ACTION BUTTON
 # =====================================================================
-run_btn = st.button("⚡ Build Smart Portfolio & Run Backtest", type="primary", use_container_width=True)
+run_btn = st.button("⚡ Build All 8 Portfolios & Run Backtest", type="primary", use_container_width=True)
 
 if run_btn:
     if not (5 <= len(selected_tickers) <= 10):
         st.error(f"You have selected {len(selected_tickers)} stocks. Please select strictly between 5 and 10 stocks.")
         st.stop()
 
-    with st.spinner("Synchronizing market data (Yahoo Finance & FRED) and computing optimal portfolio..."):
+    with st.spinner("Downloading market data and optimizing all 8 portfolios..."):
         try:
             profile_result = profiler.evaluate_answers(
                 investor_name=investor_name,
@@ -469,10 +339,13 @@ if run_btn:
             )
 
             optimizer = PortfolioOptimizer()
-            final_result = optimizer.run_optimization(data=market_data, profile=profile_result)
+            eight_results = optimizer.run_all_eight_portfolios(
+                data=market_data,
+                profile=profile_result,
+            )
 
             backtester = PortfolioBacktester(optimizer=optimizer)
-            backtest_result = backtester.run_out_of_sample_backtest(
+            multi_backtest = backtester.run_multi_portfolio_backtest(
                 data=market_data,
                 profile=profile_result,
                 capital=capital,
@@ -482,73 +355,80 @@ if run_btn:
             st.error(f"Execution error: {e}")
             st.stop()
 
-    # =================================================================
-    # TOP PORTFOLIO KPI STRIP
-    # =================================================================
-    st.markdown(f"### 📌 Portfolio Overview — `{profile_result.profile_category}`")
+    st.session_state["eight_results"] = eight_results
+    st.session_state["multi_backtest"] = multi_backtest
+    st.session_state["market_data"] = market_data
+    st.session_state["profile_result"] = profile_result
+    st.session_state["capital"] = capital
+    st.session_state["investor_name"] = investor_name
 
-    m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("Allocation (Treasury / Equities)", f"{profile_result.w_rf:.0%} / {profile_result.w_ra:.0%}")
-    m2.metric("Expected Return", f"{final_result.total_expected_return:+.2%}")
-    m3.metric("Annual Volatility (σ)", f"{final_result.total_volatility:.2%}")
-    m4.metric("Sharpe Ratio", f"{final_result.total_sharpe_ratio:.3f}")
-    m5.metric("Portfolio Beta (vs SPY)", f"{final_result.total_portfolio_beta:.3f}")
+if "eight_results" in st.session_state:
+    eight_results = st.session_state["eight_results"]
+    multi_backtest = st.session_state["multi_backtest"]
+    market_data = st.session_state["market_data"]
+    profile_result = st.session_state["profile_result"]
+    capital = st.session_state["capital"]
+    investor_name = st.session_state["investor_name"]
+    optimizer = PortfolioOptimizer()
 
-    st.success(
-        f"**Strategic Guidance:** {profile_result.behavioral_alert}  |  "
-        f"**Risk-Free Treasury (HTM):** {profile_result.bond_name} (`{profile_result.bond_ticker}`)"
-    )
+    st.markdown(f"### 📌 Profile: `{profile_result.profile_category}` — 8 Optimized Portfolios")
+    st.dataframe(optimizer.build_comparison_table(eight_results), use_container_width=True, hide_index=True)
 
-    # =================================================================
-    # NAVIGATION TABS
-    # =================================================================
-    tab_alloc, tab_charts, tab_capm, tab_bt, tab_report = st.tabs([
-        "💼 Portfolio Holdings",
-        "📈 Efficient Frontier & Weights",
+    tab_detail, tab_matrix, tab_capm, tab_bt, tab_report = st.tabs([
+        "💼 Portfolio Details",
+        "📊 Weight Matrix & EF",
         "📐 Stats & CAPM",
-        "⏳ Backtest Performance",
+        "⏳ Backtest (All 8)",
         "📄 Full Report (.txt)",
     ])
 
-    with tab_alloc:
-        eq_port = final_result.equity_portfolio
-        alloc_rows = []
-        for asset, weight in final_result.total_weights.items():
-            is_bond = asset == market_data.bond_ticker
-            company_label = (
-                f"{profile_result.bond_name} (HTM {profile_result.lockup_years}Y)"
-                if is_bond
-                else ticker_to_company.get(asset, asset)
-            )
-            alloc_rows.append({
-                "Ticker": asset,
-                "Asset / Company": company_label,
-                "Asset Class": "Treasury Bond" if is_bond else "Equity",
-                "Equity Weight": "-" if is_bond else f"{eq_port.weights[asset]:.2%}",
-                "Beta": "0.000" if is_bond else f"{market_data.capm_metrics.loc[asset, 'Beta (Slope)']:.3f}",
-                "Alpha": "0.00%" if is_bond else f"{market_data.capm_metrics.loc[asset, 'Alpha (Intercept)']:+.2%}",
-                "Total Allocation (%)": f"{weight:.2%}",
-                "Investment ($/€)": f"{weight * capital:,.2f}",
-            })
-        st.dataframe(pd.DataFrame(alloc_rows), use_container_width=True, hide_index=True)
+    with tab_detail:
+        keys = list(eight_results.keys())
+        selected_key = st.selectbox(
+            "Select portfolio to inspect:",
+            options=keys,
+            format_func=lambda k: f"{eight_results[k].method_label} — Bounds {eight_results[k].bound_label}",
+        )
+        res = eight_results[selected_key]
+        eq = res.equity_portfolio
 
-    with tab_charts:
+        m1, m2, m3, m4, m5 = st.columns(5)
+        m1.metric("Split (Bond / Eq.)", f"{profile_result.w_rf:.0%} / {profile_result.w_ra:.0%}")
+        m2.metric("Eq. Return", f"{eq.expected_return:+.2%}")
+        m3.metric("Eq. Volatility (σ)", f"{eq.volatility:.2%}")
+        m4.metric("Eq. Sharpe", f"{eq.sharpe_ratio:.3f}")
+        m5.metric("Total Sharpe", f"{res.total_sharpe_ratio:.3f}")
+
+        rows = []
+        for asset, weight in res.total_weights.items():
+            is_bond = asset == market_data.bond_ticker
+            rows.append({
+                "Ticker": asset,
+                "Asset Class": "Treasury Bond" if is_bond else "Equity",
+                "Company": profile_result.bond_name if is_bond else ticker_to_company.get(asset, asset),
+                "Equity Weight": "-" if is_bond else f"{eq.weights[asset]:.2%}",
+                "Total Weight": f"{weight:.2%}",
+                "Amount ($/€)": f"{weight * capital:,.2f}",
+            })
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+
+    with tab_matrix:
         with tempfile.TemporaryDirectory() as tmpdir:
-            w_png = os.path.join(tmpdir, "weights.png")
-            ef_png = os.path.join(tmpdir, "ef.png")
-            optimizer.save_scenario_weights_plot(final_result, market_data, investor_name, w_png)
-            optimizer.save_efficient_frontier_plot(final_result, market_data, investor_name, ef_png)
+            w_png = os.path.join(tmpdir, "weights_8.png")
+            ef_png = os.path.join(tmpdir, "ef_max_sharpe.png")
+            optimizer.save_multi_portfolio_weights_plot(eight_results, market_data.tickers, investor_name, w_png)
+            primary_res = eight_results.get("max_sharpe_0-100%") or next(iter(eight_results.values()))
+            optimizer.save_efficient_frontier_plot(primary_res, market_data, investor_name, ef_png)
 
             c1, c2 = st.columns(2)
             with c1:
-                st.image(w_png, caption="Asset Weights & Concentration Bounds", use_container_width=True)
+                st.image(w_png, caption="8-Portfolio Weight Matrix (%)", use_container_width=True)
             with c2:
-                st.image(ef_png, caption="Markowitz Efficient Frontier & Capital Allocation Line", use_container_width=True)
+                st.image(ef_png, caption="Efficient Frontier & CAL (Max Sharpe 0-100%)", use_container_width=True)
 
     with tab_capm:
         col_left, col_right = st.columns([1.1, 1.0])
         with col_left:
-            st.markdown("**Single-Index CAPM Regression vs SPY**")
             capm_display = pd.DataFrame({
                 "Exp. Return": market_data.mean_returns.map("{:+.2%}".format),
                 "Volatility": market_data.volatilities.map("{:.2%}".format),
@@ -557,7 +437,6 @@ if run_btn:
                 "R²": market_data.capm_metrics["R_Squared"].map("{:.2%}".format),
             })
             st.dataframe(capm_display, use_container_width=True)
-
         with col_right:
             with tempfile.TemporaryDirectory() as tmpdir:
                 corr_png = os.path.join(tmpdir, "corr.png")
@@ -566,57 +445,31 @@ if run_btn:
 
     with tab_bt:
         st.markdown(
-            f"**Training Window:** `{backtest_result.train_start}` → `{backtest_result.train_end}` ({backtest_result.train_obs} obs)  |  "
-            f"**Test Window:** `{backtest_result.test_start}` → `{backtest_result.test_end}` ({backtest_result.test_obs} obs)"
+            f"**Train:** `{multi_backtest['train_start']}` → `{multi_backtest['train_end']}` ({multi_backtest['train_obs']} obs)  |  "
+            f"**Test:** `{multi_backtest['test_start']}` → `{multi_backtest['test_end']}` ({multi_backtest['test_obs']} obs)"
         )
-        st.dataframe(backtest_result.summary_table, use_container_width=True, hide_index=True)
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            bt_png = os.path.join(tmpdir, "bt.png")
-            backtester.save_backtest_plot(backtest_result, capital, investor_name, bt_png)
-            st.image(bt_png, caption="Out-of-Sample Buy & Hold Performance", use_container_width=True)
+        st.dataframe(multi_backtest["summary_table"], use_container_width=True, hide_index=True)
+        st.line_chart(multi_backtest["equity_curves"])
 
     with tab_report:
-        report_text = optimizer.build_full_report_text(
-            result=final_result,
-            data=market_data,
-            profile=profile_result,
-            capital=capital,
-            investor_name=investor_name,
-            backtest=backtest_result,
-        )
-        st.info("The detailed optimization and backtesting report is ready for download as a text file (.txt).")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            txt_path = os.path.join(tmpdir, "report.txt")
+            optimizer.save_multi_report(
+                results=eight_results,
+                data=market_data,
+                profile=profile_result,
+                capital=capital,
+                investor_name=investor_name,
+                txt_filename=txt_path,
+                backtest_table=multi_backtest["summary_table"],
+            )
+            with open(txt_path, "r", encoding="utf-8") as f:
+                report_text = f.read()
+
         st.download_button(
-            label="⬇️ Download Full Report (.txt)",
+            label="⬇️ Download 8-Portfolio Report (.txt)",
             data=report_text.encode("utf-8"),
-            file_name=f"{investor_name.replace(' ', '_')}_portfolio_report.txt",
+            file_name=f"{investor_name.replace(' ', '_')}_8_portfolios_report.txt",
             mime="text/plain",
         )
-
-    # =================================================================
-    # BOTTOM PORTFOLIO EQUITY SUMMARY BAR
-    # =================================================================
-    est_annual_profit = final_result.total_expected_return * capital
-    st.markdown(
-        f"""
-        <div class="fintech-bottom-bar">
-            <div class="fintech-footer-item">
-                <div class="fintech-footer-val">{capital * profile_result.w_rf:,.2f}</div>
-                <div class="fintech-footer-lbl">Treasury Reserve ({profile_result.w_rf:.0%})</div>
-            </div>
-            <div class="fintech-footer-item">
-                <div class="fintech-footer-val">{capital * profile_result.w_ra:,.2f}</div>
-                <div class="fintech-footer-lbl">Allocated Equities ({profile_result.w_ra:.0%})</div>
-            </div>
-            <div class="fintech-footer-item">
-                <div class="fintech-footer-val green">{est_annual_profit:+,.2f} ({final_result.total_expected_return:+.2%})</div>
-                <div class="fintech-footer-lbl">Est. Annual Return</div>
-            </div>
-            <div class="fintech-footer-item">
-                <div class="fintech-footer-val">{capital + est_annual_profit:,.2f}</div>
-                <div class="fintech-footer-lbl">Projected 1Y Portfolio Value</div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+        st.code(report_text, language="text")
