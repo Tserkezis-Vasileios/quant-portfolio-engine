@@ -274,7 +274,7 @@ with st.sidebar:
     capital = st.number_input("Available Capital ($)", min_value=100.0, value=10000.0, step=500.0)
 
     st.divider()
-    st.markdown("### 📊 Stock Watchlist ")
+    st.markdown("### 📊 Stock Picker ")
     all_options = []
     label_to_ticker = {}
     ticker_to_company = {}
