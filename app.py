@@ -375,7 +375,7 @@ if run_btn:
     clean_cap_answers = [float(x) for x in cap_answers if x is not None]
     clean_will_answers = [float(x) for x in will_answers if x is not None]
 
-    with st.spinner("Downloading market data and optimizing all 8 portfolios..."):
+    with st.spinner("Downloading market data and optimizing portfolios..."):
         try:
             profile_result = profiler.evaluate_answers(
                 investor_name=investor_name,
@@ -459,13 +459,6 @@ if "eight_results" in st.session_state:
         m3.metric("Equity Allocation ", f"${alloc['equity_amount']:,.0f}")
         m4.metric("Cash Residual", f"${alloc['cash_residual']:,.2f}")
         m5.metric("Total Sharpe", f"{res.total_sharpe_ratio:.3f}")
-
-        st.caption(
-            f"Metrics — Eq. Return: **{eq.expected_return:+.2%}** | "
-            f"Eq. Volatility (σ): **{eq.volatility:.2%}** | "
-            f"Eq. Sharpe: **{eq.sharpe_ratio:.3f}** | "
-            f"Rounding: Bond in multiples of **$100**, Equities in multiples of **$1**."
-        )
 
         rows = []
         for asset, weight in res.total_weights.items():
