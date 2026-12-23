@@ -455,8 +455,8 @@ if "eight_results" in st.session_state:
 
         m1, m2, m3, m4, m5 = st.columns(5)
         m1.metric("Target Split (Bond / Eq.)", f"{profile_result.w_rf:.0%} / {profile_result.w_ra:.0%}")
-        m2.metric("Bond Allocation ($100 step)", f"${alloc['bond_amount']:,.0f}", f"{alloc['effective_w_rf']:.1%}")
-        m3.metric("Equity Allocation ($1 step)", f"${alloc['equity_amount']:,.0f}", f"{alloc['effective_w_ra']:.1%}")
+        m2.metric("Bond Allocation ", f"${alloc['bond_amount']:,.0f}")
+        m3.metric("Equity Allocation ", f"${alloc['equity_amount']:,.0f}")
         m4.metric("Cash Residual", f"${alloc['cash_residual']:,.2f}")
         m5.metric("Total Sharpe", f"{res.total_sharpe_ratio:.3f}")
 
