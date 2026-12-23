@@ -446,27 +446,43 @@ if "eight_results" in st.session_state:
         res = eight_results[selected_key]
         eq = res.equity_portfolio
 
+        alloc = optimizer.allocate_capital_amounts(
+            capital=capital,
+            w_rf=profile_result.w_rf,
+            eq_weights=eq.weights,
+            bond_ticker=market_data.bond_ticker,
+        )
+
         m1, m2, m3, m4, m5 = st.columns(5)
-        m1.metric("Split (Bond / Eq.)", f"{profile_result.w_rf:.0%} / {profile_result.w_ra:.0%}")
-        m2.metric("Eq. Return", f"{eq.expected_return:+.2%}")
-        m3.metric("Eq. Volatility (σ)", f"{eq.volatility:.2%}")
-        m4.metric("Eq. Sharpe", f"{eq.sharpe_ratio:.3f}")
+        m1.metric("Target Split (Bond / Eq.)", f"{profile_result.w_rf:.0%} / {profile_result.w_ra:.0%}")
+        m2.metric("Bond Allocation ($100 step)", f"${alloc['bond_amount']:,.0f}", f"{alloc['effective_w_rf']:.1%}")
+        m3.metric("Equity Allocation ($1 step)", f"${alloc['equity_amount']:,.0f}", f"{alloc['effective_w_ra']:.1%}")
+        m4.metric("Cash Residual", f"${alloc['cash_residual']:,.2f}")
         m5.metric("Total Sharpe", f"{res.total_sharpe_ratio:.3f}")
+
+        st.caption(
+            f"Metrics — Eq. Return: **{eq.expected_return:+.2%}** | "
+            f"Eq. Volatility (σ): **{eq.volatility:.2%}** | "
+            f"Eq. Sharpe: **{eq.sharpe_ratio:.3f}** | "
+            f"Rounding: Bond in multiples of **$100**, Equities in multiples of **$1**."
+        )
 
         rows = []
         for asset, weight in res.total_weights.items():
             is_bond = asset == market_data.bond_ticker
+            amt = alloc["asset_amounts"][asset]
+            eff_w = (amt / capital) if capital > 0 else 0.0
             rows.append({
                 "Ticker": asset,
                 "Asset Class": "Treasury Bond" if is_bond else "Equity",
                 "Company": profile_result.bond_name if is_bond else ticker_to_company.get(asset, asset),
                 "Equity Weight": "-" if is_bond else f"{eq.weights[asset]:.2%}",
-                "Total Weight": f"{weight:.2%}",
-                "Amount ($/€)": f"{weight * capital:,.2f}",
+                "Target Weight": f"{weight:.2%}",
+                "Effective Weight": f"{eff_w:.2%}",
+                "Amount ($)": f"${amt:,.0f}",
             })
         st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
-        # Cached Efficient Frontier pair plot (4 clouds total instead of 8)
         ef_cache = st.session_state.setdefault("ef_pair_cache", {})
         bound_lbl = res.bound_label
         if bound_lbl not in ef_cache:
@@ -544,15 +560,15 @@ if "eight_results" in st.session_state:
             f"Benchmark ({market_data.market_ticker})",
         ]
         color_range = [
-            "#7f1d1d",  # Σκούρο κόκκινο
-            "#dc2626",  # Κόκκινο
-            "#f87171",  # Ανοιχτό κόκκινο
-            "#fca5a5",  # Πολύ ανοιχτό κόκκινο
-            "#1e3a8a",  # Σκούρο μπλε
-            "#2563eb",  # Μπλε
-            "#60a5fa",  # Ανοιχτό μπλε
-            "#93c5fd",  # Πολύ ανοιχτό μπλε
-            "#e2e8f0",  # Γκρι-λευκό Benchmark
+            "#7f1d1d",
+            "#dc2626",
+            "#f87171",
+            "#fca5a5",
+            "#1e3a8a",
+            "#2563eb",
+            "#60a5fa",
+            "#93c5fd",
+            "#e2e8f0",
         ]
 
         active_pairs = [(d, r) for d, r in zip(color_domain, color_range) if d in curves_df.columns]
