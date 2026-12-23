@@ -351,7 +351,7 @@ with st.expander("Investor Risk Profile & Investment Horizon (MiFID II / ESMA As
 # =====================================================================
 # PRIMARY ACTION BUTTON
 # =====================================================================
-run_btn = st.button("⚡ Build All 8 Portfolios & Run Backtest", type="primary", width="stretch")
+run_btn = st.button("⚡ Build Portfolio ", type="primary", width="stretch")
 
 if run_btn:
     missing_questions = [
@@ -432,8 +432,8 @@ if "eight_results" in st.session_state:
         "💼 Portfolio Details",
         "📊 Weight Matrix",
         "📐 Stats & CAPM",
-        "⏳ Backtest (All 8)",
-        "📄 Full Report (.txt)",
+        "⏳ Backtest",
+        "📄 Full Report",
     ])
 
     with tab_detail:
