@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
@@ -85,6 +86,69 @@ class PortfolioOptimizer:
         self.base_min_weight = min_weight
         self.max_weight_cap = max_weight_cap
         self.active_threshold = active_threshold
+
+    @staticmethod
+    def allocate_capital_amounts(
+        capital: float,
+        w_rf: float,
+        eq_weights: pd.Series,
+        bond_ticker: str,
+        bond_step: float = 100.0,
+        stock_step: float = 1.0,
+    ) -> Dict[str, Any]:
+        """
+        Rounds capital allocation into executable USD buckets:
+        - US Treasury bond: multiple of $100 (closest to target, capped so it never exceeds total capital)
+        - Individual equities: multiple of $1 (Largest Remainder Method so total matches remaining capital)
+        """
+        total_cap = max(float(capital), 0.0)
+        max_bond_amt = math.floor(total_cap / bond_step) * bond_step
+        raw_bond_amt = total_cap * float(w_rf)
+        bond_amt = min(round(raw_bond_amt / bond_step) * bond_step, max_bond_amt)
+        bond_amt = float(max(0.0, bond_amt))
+
+        remaining_for_eq = max(0.0, total_cap - bond_amt)
+        target_eq_units = int(math.floor(remaining_for_eq / stock_step))
+
+        raw_stock_units: Dict[str, float] = {}
+        floored_units: Dict[str, int] = {}
+        remainders: List[Tuple[float, str]] = []
+
+        weights_sum = float(eq_weights.sum())
+        norm_weights = eq_weights / weights_sum if weights_sum > 1e-12 else eq_weights
+
+        for ticker, w in norm_weights.items():
+            exact_units = target_eq_units * float(w)
+            fl_u = int(math.floor(exact_units))
+            raw_stock_units[ticker] = exact_units
+            floored_units[ticker] = fl_u
+            remainders.append((exact_units - fl_u, ticker))
+
+        units_to_distribute = target_eq_units - sum(floored_units.values())
+        remainders.sort(key=lambda x: x[0], reverse=True)
+        for i in range(max(0, units_to_distribute)):
+            _, t = remainders[i % len(remainders)]
+            floored_units[t] += 1
+
+        asset_amounts: Dict[str, float] = {bond_ticker: bond_amt}
+        equity_total = 0.0
+        for ticker in eq_weights.index:
+            amt = float(floored_units[ticker] * stock_step)
+            asset_amounts[ticker] = amt
+            equity_total += amt
+
+        allocated_total = bond_amt + equity_total
+        cash_residual = round(total_cap - allocated_total, 2)
+
+        return {
+            "bond_amount": bond_amt,
+            "equity_amount": equity_total,
+            "allocated_total": allocated_total,
+            "cash_residual": cash_residual,
+            "effective_w_rf": (bond_amt / total_cap) if total_cap > 0 else 0.0,
+            "effective_w_ra": (equity_total / total_cap) if total_cap > 0 else 0.0,
+            "asset_amounts": asset_amounts,
+        }
 
     def _validate_bounds(self, n_stocks: int, min_w: float, max_w: float, label: str) -> None:
         if n_stocks < 2:
@@ -705,7 +769,6 @@ class PortfolioOptimizer:
             cbar = plt.colorbar(sc, ax=ax, pad=0.02)
             cbar.set_label("Sharpe Ratio", fontsize=9.5)
 
-        # Individual stocks
         stock_vols = data.volatilities.values * 100.0
         stock_rets = data.mean_returns.values * 100.0
         ax.scatter(stock_vols, stock_rets, color="#7f8c8d", s=44, zorder=4, label="Individual Stocks")
@@ -726,7 +789,6 @@ class PortfolioOptimizer:
                 color="#2c3e50",
             )
 
-        # Benchmark (SPY)
         spy_vol_pct = data.market_stats["annual_volatility"] * 100.0
         spy_ret_pct = data.market_stats["annual_return"] * 100.0
         ax.scatter(
@@ -735,7 +797,6 @@ class PortfolioOptimizer:
             label=f"Benchmark ({data.market_ticker})",
         )
 
-        # Risk-Free Asset (HTM)
         rf_vol_pct = 0.0
         rf_ret_pct = data.bond_stats["annual_return"] * 100.0
         ax.scatter(
@@ -744,7 +805,6 @@ class PortfolioOptimizer:
             label=f"Risk-Free HTM ({data.bond_ticker}: {rf_ret_pct:.2f}%)",
         )
 
-        # Max Sharpe CAL & points
         ms_vol_pct = eq_ms.volatility * 100.0
         ms_ret_pct = eq_ms.expected_return * 100.0
         mv_vol_pct = eq_mv.volatility * 100.0
@@ -771,7 +831,6 @@ class PortfolioOptimizer:
             label=f"Max Sharpe Total (Sharpe={max_sharpe_result.total_sharpe_ratio:.2f})",
         )
 
-        # Min-Var points
         ax.scatter(
             [mv_vol_pct], [mv_ret_pct],
             color="#dc2626", marker="*", s=220, zorder=7,
@@ -812,36 +871,56 @@ class PortfolioOptimizer:
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         lines.append("=" * 96)
         lines.append("        8-PORTFOLIO OPTIMIZATION REPORT (4 MIN-VAR & 4 MAX-SHARPE)")
-        lines.append(f"        Investor: {investor_name} | Capital: {capital:,.2f} | Generated: {timestamp}")
+        lines.append(f"        Investor: {investor_name} | Capital: ${capital:,.2f} | Generated: {timestamp}")
         lines.append("=" * 96)
         lines.append(
             f"Profile: {profile.profile_category} | "
-            f"Split: {profile.w_rf:.0%} {data.bond_ticker} / {profile.w_ra:.0%} Equities"
+            f"Target Split: {profile.w_rf:.0%} {data.bond_ticker} / {profile.w_ra:.0%} Equities"
+        )
+        lines.append(
+            "Rounding Rules: Treasury Bond -> multiple of $100 | Equities -> multiple of $1"
         )
         lines.append("\n" + self.build_comparison_table(results).to_string(index=False))
 
         for _, res in results.items():
             eq = res.equity_portfolio
+            alloc = self.allocate_capital_amounts(
+                capital=capital,
+                w_rf=profile.w_rf,
+                eq_weights=eq.weights,
+                bond_ticker=data.bond_ticker,
+            )
             lines.append("\n" + "-" * 96)
             lines.append(
                 f"[{res.method_label} | Bounds: {res.bound_label}] "
                 f"Eq. Ret={eq.expected_return:.2%}, Vol={eq.volatility:.2%}, Sharpe={eq.sharpe_ratio:.3f}"
             )
+            lines.append(
+                f"Rounded Capital Split: {data.bond_ticker}=${alloc['bond_amount']:,.0f} "
+                f"({alloc['effective_w_rf']:.2%}) | Equities=${alloc['equity_amount']:,.0f} "
+                f"({alloc['effective_w_ra']:.2%}) | Cash Residual=${alloc['cash_residual']:,.2f}"
+            )
             rows = []
             for t in data.tickers:
                 w_eq = float(eq.weights[t])
                 w_tot = float(res.total_weights[t])
+                amt = alloc["asset_amounts"][t]
+                eff_w = (amt / capital) if capital > 0 else 0.0
                 rows.append({
                     "Ticker": t,
                     "Eq. Weight": f"{w_eq:.2%}",
-                    "Total Weight": f"{w_tot:.2%}",
-                    "Amount": f"{w_tot * capital:,.2f}",
+                    "Target Total %": f"{w_tot:.2%}",
+                    "Effective %": f"{eff_w:.2%}",
+                    "Amount ($)": f"${amt:,.0f}",
                 })
+            bond_amt = alloc["bond_amount"]
+            bond_eff_w = (bond_amt / capital) if capital > 0 else 0.0
             rows.append({
                 "Ticker": data.bond_ticker,
                 "Eq. Weight": "-",
-                "Total Weight": f"{res.total_weights[data.bond_ticker]:.2%}",
-                "Amount": f"{res.total_weights[data.bond_ticker] * capital:,.2f}",
+                "Target Total %": f"{res.total_weights[data.bond_ticker]:.2%}",
+                "Effective %": f"{bond_eff_w:.2%}",
+                "Amount ($)": f"${bond_amt:,.0f}",
             })
             lines.append(pd.DataFrame(rows).to_string(index=False))
 
