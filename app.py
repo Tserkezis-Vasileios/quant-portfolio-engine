@@ -363,7 +363,7 @@ if run_btn:
         missing_str = ", ".join(f"Ε{n}" for n in missing_questions)
         st.error(
             f"Δεν έχουν απαντηθεί όλες οι ερωτήσεις του ερωτηματολογίου. "
-            f"Παρακαλώ επιλέξτε βαθμολογία (1, 3, 5, 7 ή 9) για: {missing_str}."
+            f"Παρακαλώ επιλέξτε βαθμολογία (1, 2, 3, 4 ή 5) για: {missing_str}."
         )
         st.stop()
 
