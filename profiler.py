@@ -4,10 +4,10 @@ from typing import Any, Dict, List, Tuple
 
 HORIZON_TO_BOND_MAP: Dict[int, Tuple[int, str, str]] = {
     1: (1, "DGS1", "US 1-Year Treasury Bill (Hold-to-Maturity)"),
-    3: (2, "DGS2", "US 2-Year Treasury Note (Hold-to-Maturity)"),
-    5: (5, "DGS5", "US 5-Year Treasury Note (Hold-to-Maturity)"),
-    7: (7, "DGS7", "US 7-Year Treasury Note (Hold-to-Maturity)"),
-    9: (10, "DGS10", "US 10-Year Treasury Note (Hold-to-Maturity)"),
+    2: (2, "DGS2", "US 2-Year Treasury Note (Hold-to-Maturity)"),
+    3: (5, "DGS5", "US 5-Year Treasury Note (Hold-to-Maturity)"),
+    4: (7, "DGS7", "US 7-Year Treasury Note (Hold-to-Maturity)"),
+    5: (10, "DGS10", "US 10-Year Treasury Note (Hold-to-Maturity)"),
 }
 
 Question = Tuple[str, float, List[str]]
@@ -33,183 +33,216 @@ class InvestorProfileResult:
 
 class InvestorProfiler:
     """
-    Stage 1: MiFID II & ESMA-aligned Suitability Assessment separated into 3 UI Pillars:
-    - Pillar 1 (Financial Situation & Ability to Bear Losses): Q1–Q4 -> CAPACITY_QUESTIONS[0..3] (sum = 1.00)
-    - Pillar 2 (Investment Objectives, Horizon & Risk Tolerance): Q5–Q9 -> WILLINGNESS_QUESTIONS[0..4] (sum = 1.00)
-    - Pillar 3 (Knowledge & Experience - ESMA Non-Offsetting Cap): Q10–Q12 -> CAPACITY_QUESTIONS[4..6] (sum = 1.00)
+    Stage 1: Suitability Assessment separated into 3 UI Parts (1-to-5 scoring scale):
+    - Part A (Knowledge & Experience with Stocks & Bonds): Q1–Q4 -> CAPACITY_QUESTIONS[5..8] (sum = 1.00)
+    - Part B (Financial Capacity & Liquidity): Q5–Q9 -> CAPACITY_QUESTIONS[0..4] (sum = 1.00)
+    - Part C (Investment Psychology, Objectives & Risk Tolerance): Q10–Q15 -> WILLINGNESS_QUESTIONS[0..5] (sum = 1.00)
     """
 
     CAPACITY_QUESTIONS: List[Question] = [
-        # --- PILLAR 1: FINANCIAL SITUATION & ABILITY TO BEAR LOSSES (idx 0..3, sum = 1.00) ---
+        # --- PART B: FINANCIAL CAPACITY & LIQUIDITY (idx 0..4, sum = 1.00) ---
         (
-            " How stable and sufficient is your regular annual income relative to fixed obligations (housing, debt, dependents)?",
-            0.30,
-            [
-                "1 - Unstable or low income (<$50,000); fixed obligations consume nearly all cash flow",
-                "3 - Modest regular income ($50,000–$75,000); tight monthly surplus after obligations",
-                "5 - Stable income ($75,000–$150,000); consistent moderate savings surplus",
-                "7 - Strong income ($150,000–$300,000); high savings capacity and low debt burden",
-                "9 - Very high income (>$300,000); fixed obligations represent a minimal fraction",
-            ],
-        ),
-        (
-            " What is your total net worth across liquid emergency cash, marketable securities, and real estate?",
+            "5. How predictable and secure is your regular income?",
             0.25,
             [
-                "1 - Under $50,000 total ",
-                "3 - $50,000–$125,000 total ",
-                "5 - $125,000–$250,000 total ",
-                "7 - $250,000–$750,000 total ",
-                "9 - Over $750,000 total ",
+                "1 - I have no steady income and rely on my savings for living expenses",
+                "2 - My income experiences significant seasonal or business fluctuations",
+                "3 - I have moderate income stability as a self-employed professional or business owner",
+                "4 - I receive a steady salary (W-2) or pension that comfortably covers my basic expenses",
+                "5 - I have a high, stable salary combined with substantial passive income (dividends, interest, real estate)",
             ],
         ),
         (
-            " How much do you rely on this portfolio to fund ongoing living expenses or scheduled cash outflows?",
-            0.25,
-            [
-                "1 - Heavily ",
-                "3 - Significantly ",
-                "5 - Partially ",
-                "7 - Minimally ",
-                "9 - Not at all ",
-            ],
-        ),
-        (
-            " What is the maximum temporary drawdown on your portfolio you can absorb without forcing liquidation?",
+            "6. What is your Annual Gross Income?",
             0.20,
             [
-                "1 - 0% to -2% ",
-                "3 - Up -5% ",
-                "5 - Up -10% ",
-                "7 - Up -15% ",
-                "9 - -20% or more ",
+                "1 - Up to $40,000",
+                "2 - $40,001 – $85,000",
+                "3 - $85,001 – $150,000",
+                "4 - $150,001 – $250,000",
+                "5 - Over $250,000",
             ],
         ),
-        # --- PILLAR 3: KNOWLEDGE & EXPERIENCE (idx 4..6, sum = 1.00) ---
         (
-            " What is your prior transaction history and familiarity with equities, ETFs, and government bonds?",
-            0.35,
+            "7. What is your Liquid Net Worth (cash, stocks, and bonds, excluding primary residence)?",
+            0.20,
             [
-                "1 -  No prior market trades; non-finance background ",
-                "3 -  Occasional ETF/bond purchases ",
-                "5 -  Regular diversified equity/bond investing ",
-                "7 -  Active portfolio management across stocks and bonds",
-                "9 -  Extensive multi-asset experience or finance degree/professional background",
+                "1 - Up to $25,000",
+                "2 - $25,001 – $100,000",
+                "3 - $100,001 – $500,000",
+                "4 - $500,001 – $1,000,000",
+                "5 - Over $1,000,000",
             ],
         ),
         (
-            " How well do you understand that while a US Treasury held to maturity returns par value, selling early exposes you to interest-rate price risk?",
-            0.35,
+            "8. How many months of living expenses are covered by your emergency cash reserve (outside of this portfolio)?",
+            0.20,
             [
-                "1 -  I assume a Treasury bond's market value never fluctuates",
-                "3 -  I know prices move slightly, but not how interest rates affect them",
-                "5 -  I know rising yields lower bond prices before maturity, though unsure of magnitude",
-                "7 -  I understand duration and that principal safety requires holding to maturity",
-                "9 -  I fully understand yield-price inverse dynamics and Hold-to-Maturity mechanics",
+                "1 - Less than 2 months (I am investing nearly all of my liquid funds)",
+                "2 - 2 to 4 months",
+                "3 - 5 to 8 months",
+                "4 - 9 to 12 months",
+                "5 - More than 12 months (I will not be forced to sell stocks or bonds under market pressure)",
             ],
         ),
         (
-            " How well do you understand single-stock concentration risk vs. diversification?",
+            "9. What percentage of your monthly income goes toward debt service (mortgage, student/auto loans) and fixed obligations?",
+            0.15,
+            [
+                "1 - Over 65%",
+                "2 - 46% – 65%",
+                "3 - 31% – 45%",
+                "4 - 15% – 30%",
+                "5 - Under 15%",
+            ],
+        ),
+        # --- PART A: KNOWLEDGE & EXPERIENCE WITH STOCKS & BONDS (idx 5..8, sum = 1.00) ---
+        (
+            "1. What is your educational or professional background regarding financial markets?",
             0.30,
             [
-                "1 -  Unfamiliar with diversification or single-stock volatility",
-                "3 -  Know diversification helps, but unfamiliar with position-size caps",
-                "5 -  Understand that concentrating in few stocks increases idiosyncratic risk",
-                "7 -  Understand Markowitz diversification, covariance, and beta",
-                "9 -  Thoroughly understand Mean-Variance optimization and concentration bounds",
+                "1 - I have no formal education or professional exposure to finance or economics",
+                "2 - I occasionally follow financial news, but have no specialized background",
+                "3 - I hold a degree in a non-finance field, though I actively study investing fundamentals",
+                "4 - I hold a degree in Finance/Economics/Business or work in a related industry",
+                "5 - I hold an advanced credential (e.g., MBA, CFA) or have extensive experience in capital markets",
+            ],
+        ),
+        (
+            "2. Which category of U.S. stocks and bonds do you best understand in terms of mechanics and risks?",
+            0.30,
+            [
+                "1 - Short-term U.S. Treasury Bills (T-Bills) only, as a cash alternative",
+                "2 - U.S. Treasury Notes/Bonds, Municipal Bonds (Munis), and Bond Mutual Funds",
+                "3 - Broad market ETFs (e.g., S&P 500, Total Bond Market) and large, established Blue-Chip stocks",
+                "4 - Individual Large- & Mid-Cap stocks and Investment-Grade Corporate Bonds",
+                "5 - High-growth / Small-Cap stocks and High-Yield (Non-Investment-Grade) Corporate Bonds",
+            ],
+        ),
+        (
+            "3. How often do you typically execute buy or sell orders for stocks or bonds per year?",
+            0.20,
+            [
+                "1 - Never to date",
+                "2 - 1 to 3 times per year (mostly periodic rebalancing)",
+                "3 - 4 to 12 times per year (roughly once a month)",
+                "4 - 13 to 30 times per year",
+                "5 - More than 30 times per year",
+            ],
+        ),
+        (
+            "4. What has been your average trade size in stocks or bonds over the past 3 years?",
+            0.20,
+            [
+                "1 - I have not executed any trades",
+                "2 - Up to $5,000",
+                "3 - $5,001 – $25,000",
+                "4 - $25,001 – $100,000",
+                "5 - Over $100,000",
             ],
         ),
     ]
 
-    # --- PILLAR 2: INVESTMENT OBJECTIVES, HORIZON & RISK TOLERANCE (idx 0..4, sum = 1.00) ---
+    # --- PART C: INVESTMENT PSYCHOLOGY, OBJECTIVES & RISK TOLERANCE (idx 0..5, sum = 1.00) ---
     WILLINGNESS_QUESTIONS: List[Question] = [
         (
-            " How long can this capital remain fully committed without early withdrawal (matching your Hold-to-Maturity US Treasury horizon, no coupon reinvestment)?",
+            "10. How long are you willing to leave this stock and bond portfolio untouched?",
             0.25,
             [
-                "1 - 1 year ",
-                "3 - 2 years ",
-                "5 - 5 years ",
-                "7 - 7 years ",
-                "9 - 10 years ",
+                "1 - 1 year",
+                "2 - 2 years",
+                "3 - 5 years",
+                "4 - 7  years",
+                "5 - 10 years",
             ],
         ),
         (
-            " What is your primary objective for combining US Treasuries with a customized 5–10 stock portfolio?",
+            "11. Which of the following bothers you the most psychologically as an investor?",
             0.15,
             [
-                "1 - Strict capital preservation ",
-                "3 - Preserve capital with modest growth",
-                "5 - Blend Treasury certainty with diversified equity appreciation",
-                "7 - Long-term capital growth ",
-                "9 - Maximum capital appreciation ",
+                "1 - Seeing my account balance drop even 2% below my initial principal",
+                "2 - Not receiving regular bond coupon payments or stock dividends every quarter/half-year",
+                "3 - Experiencing sharp swings during the year, even if I end up with a profit",
+                "4 - Missing out on a major stock market rally (FOMO) because I was overly conservative",
+                "5 - Watching my returns lag behind inflation and the S&P 500 over the long run",
             ],
         ),
         (
-            " Suppose your portfolio's equity sleeve drops -15% during a broader S&P 500 sell-off while your Treasury allocation holds steady. How would you react?",
-            0.25,
-            [
-                "1 - Liquidate the entire portfolio immediately to prevent any further loss",
-                "3 - Sell most of the equity and shift almost entirely into cash/Treasuries",
-                "5 - Trim part of the equity exposure to reduce short-term portfolio volatility",
-                "7 - Stay invested and allow the market to ride out the downturn",
-                "9 - Stay fully invested without hesitation, viewing the dip as normal market noise",
-            ],
-        ),
-        (
-            " When optimizing your risky equity portfolio (5–10 stocks), which risk-return trade-off aligns best with your comfort level?",
+            "12. If you invested $100,000 today, which of the following 1-year return scenarios would you choose?",
             0.20,
             [
-                "1 - Prioritize the lowest possible volatility, even with modest returns",
-                "3 - Strongly favor stability over upside return potential",
-                "5 - Seek a middle ground between volatility control and growth",
-                "7 - Accept noticeable swings to maximize risk-adjusted return",
-                "9 - Accept wide portfolio swings to pursue maximum expected return",
+                "1 - Scenario A: Gain of +$3,500 (+3.5%) with zero chance of loss",
+                "2 - Scenario B: Potential gain of +$6,000 (+6%) or potential loss of -$2,000 (-2%)",
+                "3 - Scenario C: Potential gain of +$10,000 (+10%) or potential loss of -$7,000 (-7%)",
+                "4 - Scenario D: Potential gain of +$16,000 (+16%) or potential loss of -$13,000 (-13%)",
+                "5 - Scenario E: Potential gain of +$24,000 (+24%) or potential loss of -$20,000 (-20%)",
             ],
         ),
         (
-            " Which type of investment risk concerns you more over your investment horizon?",
-            0.15,
+            "13. You are in a prolonged Bear Market. Your stocks are down 20%, while your bonds remain stable. What do you do?",
+            0.20,
             [
-                "1 - Short-term drops below my initial invested capital ",
-                "3 - Temporary annual losses worry me much more than inflation erosion",
-                "5 - Prolonged multi-year drawdowns and inflation concern me roughly equally",
-                "7 - Failing to outpace US inflation over time concerns me more than short-term dips",
-                "9 - Losing real purchasing power by being overly conservative is my primary concern",
+                "1 - Sell all stocks and bonds and move 100% into cash until markets calm down",
+                "2 - Sell all stocks at a loss and move the proceeds exclusively into government bonds",
+                "3 - Hold what I have, but stop checking my portfolio because it stresses me out",
+                "4 - Stay calm and patiently wait for the stock market to recover",
+                "5 - Sell a portion of my stable bonds to buy discounted stocks (Rebalancing)",
+            ],
+        ),
+        (
+            "14. How frequently do you check your portfolio prices, and how does it affect you?",
+            0.10,
+            [
+                "1 - Daily, and every drop ruins my mood and sleep",
+                "2 - Several times a week, and I feel a strong urge to 'do something' when the market dips",
+                "3 - Once a month, simply to keep track of progress",
+                "4 - Once a quarter, viewing short-term fluctuations as normal market noise",
+                "5 - Once or twice a year, focusing strictly on my long-term goal",
+            ],
+        ),
+        (
+            "15. When thinking about the economy over the next 5 years, which statement best reflects how you make financial decisions?",
+            0.10,
+            [
+                "1 - 'I prefer knowing the exact payout I will receive at maturity upfront, even if the return is low'",
+                "2 - 'I want predictable returns and can tolerate only minimal deviations from my initial plan'",
+                "3 - 'I believe the economy moves in cycles, so I want one part of my portfolio to protect me and another to reward me'",
+                "4 - 'I accept that there will be 1 or 2 bad years, as long as the overall 5-year outcome pays off'",
+                "5 - 'I have complete confidence in the long-term growth of businesses and am unbothered by interim turbulence'",
             ],
         ),
     ]
 
     def get_ui_sections(self) -> List[Dict[str, Any]]:
         """
-        Returns the 12 questions separated into the 3 MiFID II / ESMA Pillars
-        so the UI can render 3 distinct tabs/steps/cards and map answers back
-        to capacity_answers (len 7) and willingness_answers (len 5).
+        Returns the 15 questions separated into Part A, Part B, and Part C
+        so the UI can render 3 distinct steps/tabs and map answers back
+        to capacity_answers (len 9) and willingness_answers (len 6).
         """
         return [
             {
-                "id": "pillar_1_financial_situation",
-                "title": "Pillar 1: Financial Situation & Ability to Bear Losses",
-                "subtitle": "Income stability, net worth, liquidity needs, and objective loss buffer (Questions 1–4)",
+                "id": "part_a_knowledge_experience",
+                "title": "Part A: Knowledge & Experience with Stocks & Bonds",
+                "subtitle": "Educational background, instrument familiarity, and trading history (Questions 1–4)",
                 "target_list": "capacity_answers",
-                "start_index": 0,
-                "questions": self.CAPACITY_QUESTIONS[:4],
+                "start_index": 5,
+                "questions": self.CAPACITY_QUESTIONS[5:],
             },
             {
-                "id": "pillar_2_objectives_risk_tolerance",
-                "title": "Pillar 2: Investment Objectives, Horizon & Risk Tolerance",
-                "subtitle": "Commitment horizon (Treasury maturity match), goals, and drawdown comfort (Questions 5–9)",
+                "id": "part_b_financial_capacity",
+                "title": "Part B: Financial Capacity & Liquidity (Ability to Absorb Losses)",
+                "subtitle": "Income stability, net worth, emergency reserve, and debt burden (Questions 5–9)",
+                "target_list": "capacity_answers",
+                "start_index": 0,
+                "questions": self.CAPACITY_QUESTIONS[:5],
+            },
+            {
+                "id": "part_c_psychology_risk_tolerance",
+                "title": "Part C: Investment Psychology, Objectives & Risk Tolerance",
+                "subtitle": "Time horizon, drawdown tolerance, and behavioral reactions (Questions 10–15)",
                 "target_list": "willingness_answers",
                 "start_index": 0,
                 "questions": self.WILLINGNESS_QUESTIONS,
-            },
-            {
-                "id": "pillar_3_knowledge_experience",
-                "title": "Pillar 3: Knowledge & Experience",
-                "subtitle": "Familiarity with equities, US Treasuries (HTM), and concentration risk (Questions 10–12)",
-                "target_list": "capacity_answers",
-                "start_index": 4,
-                "questions": self.CAPACITY_QUESTIONS[4:],
             },
         ]
 
@@ -220,30 +253,31 @@ class InvestorProfiler:
             print(f"   {option}")
 
         while True:
-            raw = input("   Enter score (1 to 9): ").strip()
+            raw = input("   Enter score (1 to 5): ").strip()
             try:
                 value = float(raw)
-                if 1.0 <= value <= 9.0:
+                if 1.0 <= value <= 5.0:
                     return value
-                print("   [!] Please enter a number between 1 and 9.")
+                print("   [!] Please enter a number between 1 and 5.")
             except ValueError:
-                print("   [!] Invalid input. Enter a numeric score (1–9).")
+                print("   [!] Invalid input. Enter a numeric score (1–5).")
 
     @staticmethod
     def _map_horizon_to_bond(horizon_score: float) -> Tuple[int, str, str]:
-        """Maps Investment Horizon score (1..9) to nearest US Treasury maturity."""
+        """Maps Investment Horizon score (1..5) to nearest US Treasury maturity."""
         nearest_anchor = min(HORIZON_TO_BOND_MAP.keys(), key=lambda k: abs(k - horizon_score))
         return HORIZON_TO_BOND_MAP[nearest_anchor]
 
     @staticmethod
     def _knowledge_cap(knowledge_score: float) -> float:
         """
-        ESMA Non-Offsetting Rule: Low knowledge & experience cannot be offset by high wealth
-        or high risk appetite; caps maximum risky-asset allocation (w_ra).
+        ESMA Non-Offsetting Rule (scaled to 1–5):
+        Low knowledge & experience cannot be offset by high wealth or high risk appetite;
+        caps maximum risky-asset allocation (w_ra).
         """
-        if knowledge_score < 3.0:
+        if knowledge_score < 2.0:
             return 0.35
-        if knowledge_score < 5.5:
+        if knowledge_score < 3.25:
             return 0.65
         return 0.95
 
@@ -252,22 +286,22 @@ class InvestorProfiler:
         capacity_answers: List[float],
         willingness_answers: List[float],
     ) -> List[str]:
-        """ESMA Inconsistency Checks across logically linked answers."""
+        """ESMA Inconsistency Checks across logically linked answers (1–5 scale)."""
         flags: List[str] = []
-        # Check 1: Long horizon (Q5 >= 7) vs. heavy reliance on capital for living expenses (Q3 <= 3)
-        if willingness_answers[0] >= 7.0 and capacity_answers[2] <= 3.0:
+        # Check 1: Long horizon (Q10 >= 4) vs. very low emergency cash reserve (Q8 <= 2)
+        if willingness_answers[0] >= 4.0 and capacity_answers[3] <= 2.0:
             flags.append(
-                "Horizon vs. Liquidity conflict: Long lock-up horizon declared alongside heavy reliance on capital for living expenses."
+                "Horizon vs. Liquidity conflict: Long lock-up horizon declared alongside minimal emergency cash reserve (<4 months)."
             )
-        # Check 2: Very low objective drawdown capacity (Q4 <= 3) vs. staying calm in a -15% drop (Q7 >= 7)
-        if capacity_answers[3] <= 3.0 and willingness_answers[2] >= 7.0:
+        # Check 2: Very low risk scenario choice (Q12 <= 2) vs. rebalancing/buying more in a -20% drop (Q13 >= 4)
+        if willingness_answers[2] <= 2.0 and willingness_answers[3] >= 4.0:
             flags.append(
-                "Loss Capacity vs. Reaction conflict: Low financial loss buffer declared, yet high tolerance claimed for a -15% drawdown."
+                "Return Scenario vs. Bear Market conflict: Conservative 1-year loss tolerance conflicts with staying calm or buying more during a -20% drop."
             )
-        # Check 3: Maximum capital appreciation goal (Q6 >= 7) vs. Minimum Variance preference (Q8 <= 3)
-        if willingness_answers[1] >= 7.0 and willingness_answers[3] <= 3.0:
+        # Check 3: High debt/fixed obligations (Q9 <= 2) vs. aggressive 1-year scenario (Q12 >= 4)
+        if capacity_answers[4] <= 2.0 and willingness_answers[2] >= 4.0:
             flags.append(
-                "Objective vs. Volatility conflict: Aggressive capital growth goal conflicts with preference for minimum volatility."
+                "Debt Burden vs. Risk Appetite conflict: High fixed obligations (>45% of income) conflict with selecting high-volatility return scenarios."
             )
         return flags
 
@@ -300,7 +334,8 @@ class InvestorProfiler:
 
     @staticmethod
     def _score_to_tolerance(weighted_score: float) -> float:
-        return 0.05 + ((weighted_score - 1.0) / 8.0) * 0.90
+        """Maps a 1.0–5.0 weighted score to the [0.05, 0.95] risk tolerance range."""
+        return 0.05 + ((weighted_score - 1.0) / 4.0) * 0.90
 
     def evaluate_answers(
         self,
@@ -308,29 +343,29 @@ class InvestorProfiler:
         capacity_answers: List[float],
         willingness_answers: List[float],
     ) -> InvestorProfileResult:
-        """Non-interactive MiFID II / ESMA evaluation for Web/UI frontends."""
+        """Non-interactive evaluation for Web/UI frontends."""
         if len(capacity_answers) != len(self.CAPACITY_QUESTIONS):
-            raise ValueError(f"Expected {len(self.CAPACITY_QUESTIONS)} capacity answers.")
+            raise ValueError(f"Expected {len(self.CAPACITY_QUESTIONS)} capacity answers (Part B + Part A).")
         if len(willingness_answers) != len(self.WILLINGNESS_QUESTIONS):
-            raise ValueError(f"Expected {len(self.WILLINGNESS_QUESTIONS)} willingness answers.")
+            raise ValueError(f"Expected {len(self.WILLINGNESS_QUESTIONS)} willingness answers (Part C).")
 
-        # Pillar 1: Financial Situation & Ability to Bear Losses (indices 0..3)
+        # Part B: Financial Capacity & Liquidity (indices 0..4)
         fin_score = sum(
             ans * weight
-            for ans, (_, weight, _) in zip(capacity_answers[:4], self.CAPACITY_QUESTIONS[:4])
+            for ans, (_, weight, _) in zip(capacity_answers[:5], self.CAPACITY_QUESTIONS[:5])
         )
-        # Pillar 3: Knowledge & Experience (indices 4..6)
+        # Part A: Knowledge & Experience (indices 5..8)
         know_score = sum(
             ans * weight
-            for ans, (_, weight, _) in zip(capacity_answers[4:], self.CAPACITY_QUESTIONS[4:])
+            for ans, (_, weight, _) in zip(capacity_answers[5:], self.CAPACITY_QUESTIONS[5:])
         )
-        # Pillar 2: Investment Objectives, Horizon & Risk Tolerance (indices 0..4)
+        # Part C: Investment Psychology, Objectives & Risk Tolerance (indices 0..5)
         will_score = sum(
             ans * weight
             for ans, (_, weight, _) in zip(willingness_answers, self.WILLINGNESS_QUESTIONS)
         )
 
-        # Investment Horizon is Question 5 (willingness_answers[0])
+        # Investment Horizon is Question 10 (willingness_answers[0])
         lockup_years, bond_ticker, bond_name = self._map_horizon_to_bond(willingness_answers[0])
 
         cap_tol = self._score_to_tolerance(fin_score)
@@ -341,11 +376,14 @@ class InvestorProfiler:
         final_tol = min(base_tol, know_cap)
 
         if know_cap < base_tol:
-            limiting = f"Knowledge & Experience Cap (ESMA non-offsetting limit at {know_cap:.0%} equities; K&E score: {know_score:.2f}/9)"
+            limiting = (
+                f"Knowledge & Experience Cap (ESMA non-offsetting limit at {know_cap:.0%} equities; "
+                f"K&E score: {know_score:.2f}/5)"
+            )
         elif cap_tol < will_tol - 0.05:
-            limiting = "Financial Situation (Objective ability to bear losses limits higher risk)"
+            limiting = "Financial Capacity (Objective ability to bear losses limits higher risk)"
         elif will_tol < cap_tol - 0.05:
-            limiting = "Objectives & Risk Tolerance (Behavioral comfort / horizon limits higher risk)"
+            limiting = "Risk Tolerance & Psychology (Behavioral comfort / horizon limits higher risk)"
         else:
             limiting = "Aligned (Financial capacity, objectives, and risk tolerance are consistent)"
 
@@ -379,12 +417,12 @@ class InvestorProfiler:
 
     def run_questionnaire(self, investor_name: str = "Investor") -> InvestorProfileResult:
         print("\n" + "=" * 72)
-        print(f" STAGE 1: MiFID II / ESMA SUITABILITY PROFILING — 3 PILLARS ({investor_name})")
+        print(f" STAGE 1: INVESTOR SUITABILITY PROFILING — 3 PARTS ({investor_name})")
         print("=" * 72)
-        print("Answer each question on a scale from 1 (lowest) to 9 (highest).")
+        print("Answer each question on a scale from 1 (lowest) to 5 (highest).")
 
-        cap_answers: List[float] = [5.0] * len(self.CAPACITY_QUESTIONS)
-        will_answers: List[float] = [5.0] * len(self.WILLINGNESS_QUESTIONS)
+        cap_answers: List[float] = [3.0] * len(self.CAPACITY_QUESTIONS)
+        will_answers: List[float] = [3.0] * len(self.WILLINGNESS_QUESTIONS)
 
         for idx, section in enumerate(self.get_ui_sections(), start=1):
             print("\n" + "-" * 72)
@@ -398,7 +436,7 @@ class InvestorProfiler:
                     cap_answers[section["start_index"] + offset] = ans
                 else:
                     will_answers[section["start_index"] + offset] = ans
-                    if section["id"] == "pillar_2_objectives_risk_tolerance" and offset == 0:
+                    if section["id"] == "part_c_psychology_risk_tolerance" and offset == 0:
                         _, bond_ticker, bond_name = self._map_horizon_to_bond(ans)
                         print(f"   -> Matched Hold-to-Maturity Bond: {bond_name} [{bond_ticker}]")
 
