@@ -42,7 +42,7 @@ class InvestorProfiler:
     CAPACITY_QUESTIONS: List[Question] = [
         # --- PART B: FINANCIAL CAPACITY & LIQUIDITY (idx 0..4, sum = 1.00) ---
         (
-            "5. How predictable and secure is your regular income?",
+            "How predictable and secure is your regular income?",
             0.25,
             [
                 "1 - I have no steady income and rely on my savings for living expenses",
@@ -53,7 +53,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "6. What is your Annual Gross Income?",
+            "What is your Annual Gross Income?",
             0.20,
             [
                 "1 - Up to $40,000",
@@ -64,7 +64,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "7. What is your Liquid Net Worth (cash, stocks, and bonds, excluding primary residence)?",
+            "What is your Liquid Net Worth (cash, stocks, and bonds, excluding primary residence)?",
             0.20,
             [
                 "1 - Up to $25,000",
@@ -75,7 +75,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "8. How many months of living expenses are covered by your emergency cash reserve (outside of this portfolio)?",
+            "How many months of living expenses are covered by your emergency cash reserve (outside of this portfolio)?",
             0.20,
             [
                 "1 - Less than 2 months (I am investing nearly all of my liquid funds)",
@@ -86,7 +86,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "9. What percentage of your monthly income goes toward debt service (mortgage, student/auto loans) and fixed obligations?",
+            "What percentage of your monthly income goes toward debt service (mortgage, student/auto loans) and fixed obligations?",
             0.15,
             [
                 "1 - Over 65%",
@@ -98,7 +98,7 @@ class InvestorProfiler:
         ),
         # --- PART A: KNOWLEDGE & EXPERIENCE WITH STOCKS & BONDS (idx 5..8, sum = 1.00) ---
         (
-            "1. What is your educational or professional background regarding financial markets?",
+            "What is your educational or professional background regarding financial markets?",
             0.30,
             [
                 "1 - I have no formal education or professional exposure to finance or economics",
@@ -109,7 +109,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "2. Which category of U.S. stocks and bonds do you best understand in terms of mechanics and risks?",
+            "Which category of U.S. stocks and bonds do you best understand in terms of mechanics and risks?",
             0.30,
             [
                 "1 - Short-term U.S. Treasury Bills (T-Bills) only, as a cash alternative",
@@ -120,7 +120,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "3. How often do you typically execute buy or sell orders for stocks or bonds per year?",
+            "How often do you typically execute buy or sell orders for stocks or bonds per year?",
             0.20,
             [
                 "1 - Never to date",
@@ -131,7 +131,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "4. What has been your average trade size in stocks or bonds over the past 3 years?",
+            "What has been your average trade size in stocks or bonds over the past 3 years?",
             0.20,
             [
                 "1 - I have not executed any trades",
@@ -146,7 +146,7 @@ class InvestorProfiler:
     # --- PART C: INVESTMENT PSYCHOLOGY, OBJECTIVES & RISK TOLERANCE (idx 0..5, sum = 1.00) ---
     WILLINGNESS_QUESTIONS: List[Question] = [
         (
-            "10. How long are you willing to leave this stock and bond portfolio untouched?",
+            "How long are you willing to leave this stock and bond portfolio untouched?",
             0.25,
             [
                 "1 - 1 year",
@@ -157,7 +157,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "11. Which of the following bothers you the most psychologically as an investor?",
+            "Which of the following bothers you the most psychologically as an investor?",
             0.15,
             [
                 "1 - Seeing my account balance drop even 2% below my initial principal",
@@ -168,7 +168,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "12. If you invested $100,000 today, which of the following 1-year return scenarios would you choose?",
+            "If you invested $100,000 today, which of the following 1-year return scenarios would you choose?",
             0.20,
             [
                 "1 - Scenario A: Gain of +$3,500 (+3.5%) with zero chance of loss",
@@ -179,7 +179,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "13. You are in a prolonged Bear Market. Your stocks are down 20%, while your bonds remain stable. What do you do?",
+            "You are in a prolonged Bear Market. Your stocks are down 20%, while your bonds remain stable. What do you do?",
             0.20,
             [
                 "1 - Sell all stocks and bonds and move 100% into cash until markets calm down",
@@ -190,7 +190,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "14. How frequently do you check your portfolio prices, and how does it affect you?",
+            "How frequently do you check your portfolio prices, and how does it affect you?",
             0.10,
             [
                 "1 - Daily, and every drop ruins my mood and sleep",
@@ -201,7 +201,7 @@ class InvestorProfiler:
             ],
         ),
         (
-            "15. When thinking about the economy over the next 5 years, which statement best reflects how you make financial decisions?",
+            "When thinking about the economy over the next 5 years, which statement best reflects how you make financial decisions?",
             0.10,
             [
                 "1 - 'I prefer knowing the exact payout I will receive at maturity upfront, even if the return is low'",
