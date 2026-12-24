@@ -78,11 +78,11 @@ class InvestorProfiler:
             "How many months of living expenses are covered by your emergency cash reserve (outside of this portfolio)?",
             0.20,
             [
-                "1 - Less than 2 months (I am investing nearly all of my liquid funds)",
+                "1 - Less than 2 months",
                 "2 - 2 to 4 months",
                 "3 - 5 to 8 months",
                 "4 - 9 to 12 months",
-                "5 - More than 12 months (I will not be forced to sell stocks or bonds under market pressure)",
+                "5 - More than 12 months",
             ],
         ),
         (
@@ -124,8 +124,8 @@ class InvestorProfiler:
             0.20,
             [
                 "1 - Never to date",
-                "2 - 1 to 3 times per year (mostly periodic rebalancing)",
-                "3 - 4 to 12 times per year (roughly once a month)",
+                "2 - 1 to 3 times per year",
+                "3 - 4 to 12 times per year",
                 "4 - 13 to 30 times per year",
                 "5 - More than 30 times per year",
             ],
@@ -149,11 +149,11 @@ class InvestorProfiler:
             "How long are you willing to leave this stock and bond portfolio untouched?",
             0.25,
             [
-                "1 - 1 year (matches 1-Year U.S. Treasury Bill)",
-                "2 - 2 years (matches 2-Year U.S. Treasury Note)",
-                "3 - 5 years (matches 5-Year U.S. Treasury Note)",
-                "4 - 7 years (matches 7-Year U.S. Treasury Note)",
-                "5 - 10 years (matches 10-Year U.S. Treasury Note)",
+                "1 - 1 year",
+                "2 - 2 years",
+                "3 - 5 years",
+                "4 - 7 years",
+                "5 - 10 years",
             ],
         ),
         (
