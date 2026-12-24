@@ -253,7 +253,6 @@ st.markdown(
             <div class="fintech-logo-pill">SmartPortfolio</div>
             <div>
                 <p class="fintech-title-text">8-Portfolio Markowitz & Sharpe Builder</p>
-                <p class="fintech-subtitle-text">4 Min-Var & 4 Max-Sharpe • Bounds: 0-100%, 0-50%, 0-25%, 8-25% • Out-of-Sample Backtest</p>
             </div>
         </div>
         <div class="fintech-status-badge">● Live Market Engine (FRED & Yahoo)</div>
@@ -286,7 +285,7 @@ with st.sidebar:
             ticker_to_company[ticker] = company
 
     selected_labels = st.multiselect(
-        "Select 8 to 12 stocks:",
+        "Pick 8 to 12 stocks:",
         options=all_options,
         default=[],
     )
