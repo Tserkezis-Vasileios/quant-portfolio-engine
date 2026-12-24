@@ -294,7 +294,7 @@ with st.sidebar:
 # =====================================================================
 # STAGE 1: RISK SCORE QUESTIONNAIRE (3 PILLARS — NO DEFAULT, NO TEXT)
 # =====================================================================
-SCORE_CHOICES = [1.0, 3.0, 5.0, 7.0, 9.0]
+SCORE_CHOICES = [1.0, 2.0, 3.0, 4.0, 5.0]
 
 with st.expander("Investor Risk Profile & Investment Horizon (MiFID II / ESMA Assessment)", expanded=True):
     cap_answers: list[float | None] = [None] * len(profiler.CAPACITY_QUESTIONS)
